@@ -1,0 +1,14 @@
+{
+  "game": "peek-park",
+  "story": "A player slides a magnifying glass onto a wanted character and holds it there; they get the point. A second lens elsewhere on the table must not cancel the claim.",
+  "steps": [
+    { "goto": "#peek-park" },
+    { "drop": 1, "at": [400, 500] },
+    { "drop": 2, "at": [1500, 500] },
+    { "rotate": [1500, 500], "steps": 6 },
+    { "drag": [400, 500], "to": "js:(() => { const t = window.__world.things.find(t => t.data.wanted); return [t.x + 15, t.y]; })()" },
+    { "wait": 900 },
+    { "expect": "window.__world.scores.reduce((a, b) => a + b, 0)", "atLeast": 1, "why": "centring a wanted character in the lens and holding still claims it" },
+    { "screenshot": "claimed" }
+  ]
+}

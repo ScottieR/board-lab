@@ -78,30 +78,35 @@ Apple Design Award for Delight and Fun — made with and for our kids.**
     approved asset.
 29. **Text is rare, big and rounded.** About 8 words at most on screen at once. Prefer icons and pictures, and
     narration for the youngest.
-30. **Avoid AI tells:** purple-blue gradients by default, emoji used as the *final* art for hero characters,
+30. **Start from a world, not from components.** Every screen begins as a concept rooted in the subject's own
+    materials and objects (a wooden workbench with a clipboard, a game box and brass dials; a potion shelf; a
+    moonlit garden), then the UI is built from those objects. A layout of generic cards is not a concept.
+31. **Avoid AI tells:** purple-blue gradients by default, emoji used as the *final* art for hero characters,
     centered walls of text, inconsistent outline weights, stock "glassmorphism," and generic sparkle on everything.
     Emoji are fine as placeholders and particles; hero characters get real art (code-drawn or generated in style).
-31. **Show a before-and-after.** Worlds should visibly transform: a dark garden full of glowing friends, an empty
+    The "default kids' app kit" is an AI tell too: Fredoka/Nunito, a pastel background, identical white rounded
+    cards with soft shadows, pill chips and emoji icons. (Learned from Studio v1, Nov 2026.)
+32. **Show a before-and-after.** Worlds should visibly transform: a dark garden full of glowing friends, an empty
     Lab Book now full, barren land now in bloom. Replay it at the end.
 
 ## 6. Structure: sessions that end well
 
-32. **Sessions run 5–20 minutes with a natural ending** (a full Lab Book, all critters found, the journey's end).
-33. **Each round adds a twist before mastery turns to boredom:** a bigger crowd, decoys, a shy creature, a moving
+33. **Sessions run 5–20 minutes with a natural ending** (a full Lab Book, all critters found, the journey's end).
+34. **Each round adds a twist before mastery turns to boredom:** a bigger crowd, decoys, a shy creature, a moving
     target, a new rule.
-34. **Keepsakes carry over:** discoveries, a saved island, trail diaries, named characters. Use `Board.save`.
-35. **No dark patterns:** no streak pressure, no loot boxes, no purchase prompts. Ever.
+35. **Keepsakes carry over:** discoveries, a saved island, trail diaries, named characters. Use `Board.save`.
+36. **No dark patterns:** no streak pressure, no loot boxes, no purchase prompts. Ever.
 
 ## 7. Kid-designed games: Studio rules
 
-36. **The kid's idea is the design brief.** Keep their names, their silly twist and their drawings, even when a
+37. **The kid's idea is the design brief.** Keep their names, their silly twist and their drawings, even when a
     "better" design exists. Suggest improvements as options, one at a time.
-37. **Use their own content:** their drawings as sprites, their recorded voices as sound effects, family names and
+38. **Use their own content:** their drawings as sprites, their recorded voices as sound effects, family names and
     inside jokes.
-38. **Guarantee it plays.** Every change passes the check loop below before a kid sees it. If a change fails, the
+39. **Guarantee it plays.** Every change passes the check loop below before a kid sees it. If a change fails, the
     kid sees the last working version and a friendly "the gremlins are fixing it" moment.
-39. **Ask one good question at a time,** like a game designer would. Offer picture choices to non-readers.
-40. **After each playtest, suggest one "make it more fun" change** grounded in what happened ("nobody found the
+40. **Ask one good question at a time,** like a game designer would. Offer picture choices to non-readers.
+41. **After each playtest, suggest one "make it more fun" change** grounded in what happened ("nobody found the
     owl — make it glow a little?").
 
 ---

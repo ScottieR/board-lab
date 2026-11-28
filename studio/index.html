@@ -1,0 +1,848 @@
+<title>Board Lab Studio</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Atkinson+Hyperlegible:wght@400;700&family=Patrick+Hand&display=swap">
+<style>
+/* Layout: one walnut workbench seen from above, like the Board's own wood frame. On it: Hoot's clipboard
+   (the conversation, kids answer on sticky notes) and the game box being assembled — printed lid, rules
+   leaflet, a molded tray of piece tokens, brass tuning dials and a rubber stamp. Stacks on phones.
+   Deliberately one physical world (wood, paper, cardboard, brass), the same in light and dark. */
+:root {
+  --wood: #5b3a24;          /* walnut bench */
+  --wood-dark: #3f2717;
+  --wood-light: #7a5236;
+  --paper: #fbfaf5;         /* clipboard pad, rules leaflet */
+  --kraft: #c89a64;         /* cardboard box walls */
+  --tray: #23272c;          /* molded plastic insert */
+  --ink: #23201c;
+  --ink-soft: #6c6257;
+  --sticky: #ffd84d;
+  --stamp: #c8352c;
+  --brass: #c79a3a;
+  --brass-dark: #8d6a22;
+  --rule: #e4ded1;
+  --display: "Bungee", "Atkinson Hyperlegible", system-ui, sans-serif;
+  --body: "Atkinson Hyperlegible", system-ui, sans-serif;
+  --hand: "Patrick Hand", "Atkinson Hyperlegible", cursive;
+  color-scheme: light;
+}
+html, body { height: 100%; }
+body {
+  color: var(--ink); font-family: var(--body); font-size: 17px; line-height: 1.45;
+  background-color: var(--wood);
+  background-image:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='600'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='0.006 0.32' numOctaves='3' seed='7'/><feColorMatrix values='0 0 0 0 0.18  0 0 0 0 0.10  0 0 0 0 0.05  0 0 0 0.55 0'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>"),
+    repeating-linear-gradient(90deg, transparent 0 279px, rgba(0,0,0,.28) 279px 281px, rgba(255,255,255,.05) 281px 282px, transparent 282px 560px),
+    linear-gradient(90deg, var(--wood-dark), var(--wood) 18%, var(--wood-light) 46%, var(--wood) 74%, var(--wood-dark));
+}
+.bench { min-height: 100%; display: grid; gap: 22px; align-content: start;
+  padding-block: 18px 28px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+
+/* ---- top edge of the bench ---- */
+.edge { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: center; }
+.plate { background: linear-gradient(180deg, #e0bf6a, var(--brass) 45%, var(--brass-dark)); color: #3a2a08; border-radius: 6px;
+  padding: 8px 18px 7px; font: 400 20px var(--display); letter-spacing: .04em; box-shadow: 0 2px 0 #5d4312, 0 6px 14px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.6);
+  position: relative; text-shadow: 0 1px 0 rgba(255,255,255,.35); }
+.plate::before, .plate::after { content: ""; position: absolute; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff6d0, #7a5a16); }
+.plate::before { left: 6px; } .plate::after { right: 6px; }
+.who { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-left: auto; }
+.burn { font: 400 13px var(--display); letter-spacing: .08em; color: rgba(255,232,200,.55); text-transform: uppercase; }
+.peg { border: none; cursor: pointer; font: 700 17px var(--body); color: #3b2414; padding: 9px 16px; border-radius: 999px;
+  background: radial-gradient(120% 100% at 30% 20%, #f3d9b1, #d9ab73 60%, #b98552); box-shadow: 0 3px 0 #6d4521, 0 6px 10px rgba(0,0,0,.4); transition: transform .12s, box-shadow .12s; }
+.peg[aria-pressed="true"] { transform: translateY(3px); box-shadow: 0 0 0 #6d4521, 0 2px 4px rgba(0,0,0,.45), inset 0 0 0 3px #3b2414; }
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.tab { background: none; border: none; cursor: pointer; font: 400 15px var(--display); letter-spacing: .05em; color: rgba(255,232,200,.6); padding: 6px 10px; border-radius: 4px; }
+.tab[aria-selected="true"] { color: #ffe9c7; background: rgba(0,0,0,.25); box-shadow: inset 0 2px 6px rgba(0,0,0,.4); }
+button:focus-visible, textarea:focus-visible, [role="slider"]:focus-visible { outline: 3px solid #8fd0ff; outline-offset: 3px; }
+
+.work { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 26px; align-items: start; }
+@media (max-width: 900px) { .work { grid-template-columns: 1fr; } }
+
+/* ---- Hoot's clipboard ---- */
+.clipboard { background: linear-gradient(160deg, #a77a4c, #8a5f37); border-radius: 14px; padding: 34px 14px 14px; position: relative;
+  box-shadow: 0 2px 0 #5e3d20, 0 18px 30px rgba(0,0,0,.45); min-width: 0; }
+.clip { position: absolute; top: -12px; left: 50%; width: 150px; margin-left: -75px; height: 40px; border-radius: 10px 10px 14px 14px;
+  background: linear-gradient(180deg, #e7e9ec, #a9aeb4 55%, #7c8188); box-shadow: 0 4px 8px rgba(0,0,0,.4), inset 0 1px 0 #fff; }
+.clip::after { content: ""; position: absolute; left: 50%; top: 9px; width: 34px; height: 12px; margin-left: -17px; border-radius: 8px; background: #6d7278; box-shadow: inset 0 2px 3px rgba(0,0,0,.5); }
+.pad { background: var(--paper); border-radius: 4px; display: grid; grid-template-rows: auto 1fr auto; min-height: 560px; max-height: calc(100vh - 150px);
+  background-image: repeating-linear-gradient(180deg, transparent 0 33px, #dde6ee 33px 34px); background-position: 0 70px; }
+@media (max-width: 900px) { .pad { max-height: none; min-height: 460px; } }
+.pad-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px 12px; border-bottom: 2px solid #e7a0a0; background: var(--paper); }
+.owl { width: 52px; height: 52px; flex: none; }
+.pad-head b { font: 400 20px var(--display); letter-spacing: .03em; display: block; }
+.pad-head span { font-size: 14px; color: var(--ink-soft); }
+.speak { margin-left: auto; border: 2px solid var(--ink); background: none; border-radius: 999px; padding: 5px 12px; font: 700 14px var(--body); cursor: pointer; color: var(--ink); }
+.speak[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.log { overflow-y: auto; padding: 14px 16px 18px; display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+.say-hoot { font-size: 19px; line-height: 1.55; max-width: 92%; white-space: pre-wrap; overflow-wrap: anywhere; }
+.say-hoot::before { content: "Hoot · "; font: 400 12px var(--display); letter-spacing: .06em; color: var(--ink-soft); }
+.say-kid { align-self: flex-end; max-width: 78%; background: var(--sticky); padding: 12px 14px 14px; font: 400 22px/1.25 var(--hand); color: #2c2614;
+  transform: rotate(1.2deg); box-shadow: 0 10px 14px -8px rgba(0,0,0,.35); white-space: pre-wrap; overflow-wrap: anywhere; }
+.say-kid:nth-of-type(2n) { transform: rotate(-1.4deg); }
+.say-note { align-self: center; text-align: center; color: var(--ink-soft); font-size: 15px; max-width: 40ch; }
+.tiles { display: flex; flex-wrap: wrap; gap: 10px; }
+.tile-btn { border: none; cursor: pointer; display: inline-flex; flex-direction: column; align-items: center; gap: 2px; min-width: 84px; padding: 8px 10px 9px; border-radius: 8px;
+  font: 700 15px var(--body); color: #3b2414; background: linear-gradient(180deg, #f2d6aa, #ddb27a); box-shadow: 0 3px 0 #9b6b39, 0 6px 10px rgba(0,0,0,.25); }
+.tile-btn .pic { font-size: 30px; line-height: 1.1; }
+.tile-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #9b6b39; }
+.dots { display: inline-flex; gap: 6px; padding: 6px 0; }
+.dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--ink-soft); animation: hop 1s infinite ease-in-out; }
+.dots i:nth-child(2) { animation-delay: .15s } .dots i:nth-child(3) { animation-delay: .3s }
+@keyframes hop { 0%,100% { transform: translateY(0); opacity: .4 } 50% { transform: translateY(-6px); opacity: 1 } }
+.compose { padding: 12px 14px 14px; display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end; border-top: 1px solid var(--rule); background: var(--paper); }
+.compose textarea { resize: none; border: none; background: var(--sticky); font: 400 22px var(--hand); color: #2c2614; padding: 10px 12px; min-height: 54px; max-height: 140px;
+  box-shadow: 0 8px 12px -8px rgba(0,0,0,.35); border-radius: 0; }
+.compose textarea::placeholder { color: #7d6a2c; }
+.send { border: none; cursor: pointer; font: 400 16px var(--display); letter-spacing: .04em; color: #fff; background: var(--ink); padding: 14px 16px; border-radius: 10px; }
+.send:disabled { opacity: .4; }
+.hint { grid-column: 1 / -1; font-size: 13px; color: var(--ink-soft); }
+
+/* ---- the game box ---- */
+.box { background: var(--kraft); border-radius: 8px; padding: 14px; box-shadow: 0 2px 0 #8f6a3e, 0 22px 34px rgba(0,0,0,.5);
+  background-image: repeating-linear-gradient(0deg, rgba(0,0,0,.02) 0 2px, transparent 2px 5px); min-width: 0; display: grid; gap: 14px; }
+.lid { position: relative; border-radius: 4px; overflow: hidden; box-shadow: 0 1px 0 rgba(255,255,255,.4) inset, 0 4px 10px rgba(0,0,0,.3); }
+.lid canvas { display: block; width: 100%; height: auto; max-width: 100%; aspect-ratio: 16 / 9; }
+.stamped { position: absolute; right: 18px; top: 18px; transform: rotate(-9deg); border: 4px solid var(--stamp); color: var(--stamp); font: 400 18px var(--display);
+  letter-spacing: .06em; padding: 6px 10px; border-radius: 6px; background: rgba(255,255,255,.75); mix-blend-mode: multiply; }
+.insert { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; }
+@media (max-width: 640px) { .insert { grid-template-columns: 1fr; } }
+.leaflet { background: var(--paper); padding: 16px 18px 18px; transform: rotate(-.6deg); box-shadow: 0 10px 16px -10px rgba(0,0,0,.5); min-width: 0; }
+.leaflet h3 { margin: 0 0 2px; font: 400 15px var(--display); letter-spacing: .06em; }
+.leaflet .by { font-size: 13px; color: var(--ink-soft); margin-bottom: 10px; }
+.rule { padding: 9px 0; border-top: 1px dashed var(--rule); }
+.rule h4 { margin: 0 0 2px; font: 700 12px var(--body); letter-spacing: .12em; text-transform: uppercase; color: var(--stamp); }
+.rule p { margin: 0; font-size: 16px; }
+.right { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.trayw { background: var(--tray); border-radius: 10px; padding: 12px; box-shadow: inset 0 2px 10px rgba(0,0,0,.6); }
+.trayw h4, .dials h4 { margin: 0 0 10px; font: 400 12px var(--display); letter-spacing: .1em; color: rgba(255,255,255,.55); }
+.tray { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 12px; }
+.well { display: grid; justify-items: center; align-content: start; gap: 6px; text-align: center; color: #e9edf1; font-size: 13px; line-height: 1.25; }
+.well .hole { width: 74px; height: 74px; border-radius: 50%; background: #15181b; box-shadow: inset 0 4px 10px rgba(0,0,0,.8); display: grid; place-items: center; }
+.token { width: 60px; height: 60px; border-radius: 50%; position: relative; display: grid; place-items: center; font: 400 22px var(--display); color: #fff;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--c) 70%, #fff), var(--c) 55%, color-mix(in srgb, var(--c) 70%, #000)); box-shadow: 0 4px 6px rgba(0,0,0,.6); text-shadow: 0 1px 0 rgba(0,0,0,.35); }
+.token::after { content: ""; position: absolute; top: -5px; left: 50%; margin-left: -6px; border: 6px solid transparent; border-bottom: 8px solid #f6e7b8; border-top: 0; }
+.well b { font-weight: 700; }
+.well small { color: #9aa4ad; }
+.dials { background: linear-gradient(180deg, #6b462a, #553620); border-radius: 10px; padding: 12px; box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 6px 10px rgba(0,0,0,.25); }
+.dialrow { display: flex; flex-wrap: wrap; gap: 16px 18px; }
+.dial { display: grid; justify-items: center; gap: 6px; width: 104px; text-align: center; color: #ffe9c7; font-size: 13px; line-height: 1.2; }
+.knob { width: 62px; height: 62px; border-radius: 50%; position: relative; cursor: grab; touch-action: none;
+  background: radial-gradient(circle at 35% 30%, #fbe7a6, var(--brass) 45%, var(--brass-dark)); box-shadow: 0 4px 0 #4a3510, 0 8px 12px rgba(0,0,0,.45), inset 0 -3px 6px rgba(0,0,0,.25); }
+.knob::before { content: ""; position: absolute; inset: 9px; border-radius: 50%; background: repeating-conic-gradient(rgba(0,0,0,.12) 0 4deg, transparent 4deg 12deg); }
+.knob i { position: absolute; left: 50%; top: 6px; width: 4px; height: 16px; margin-left: -2px; border-radius: 2px; background: #3a2a08; transform-origin: 2px 25px; }
+.dial output { font: 400 15px var(--display); color: #fff3d6; font-variant-numeric: tabular-nums; }
+.actions { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+.stamp-btn { border: none; cursor: pointer; padding: 12px 18px; font: 400 19px var(--display); letter-spacing: .05em; color: #fff; background: var(--stamp); border-radius: 8px;
+  box-shadow: 0 5px 0 #7d1f19, 0 10px 14px rgba(0,0,0,.35); transform: rotate(-1.5deg); }
+.stamp-btn:active { transform: rotate(-1.5deg) translateY(4px); box-shadow: 0 1px 0 #7d1f19; }
+.foil { border: none; cursor: pointer; padding: 11px 16px; font: 700 16px var(--body); color: #3a2a08; border-radius: 999px;
+  background: linear-gradient(120deg, #f7e08a, #d4a73c 40%, #fff1b8 55%, #c99a32); box-shadow: 0 3px 0 #8d6a22, 0 6px 10px rgba(0,0,0,.3); }
+.plain { border: 2px solid rgba(59,36,20,.5); background: none; cursor: pointer; padding: 9px 14px; font: 700 15px var(--body); color: #3b2414; border-radius: 8px; }
+.stamp-btn:disabled, .foil:disabled { opacity: .45; cursor: default; }
+.tag { margin-left: auto; background: #f7f1e3; color: var(--ink); padding: 6px 12px 6px 18px; font: 700 13px var(--body); position: relative; clip-path: polygon(10px 0, 100% 0, 100% 100%, 10px 100%, 0 50%); }
+
+.closed { display: grid; gap: 14px; justify-items: start; }
+.closed .lidblank { width: 100%; aspect-ratio: 16 / 9; border-radius: 4px; display: grid; place-items: center; text-align: center;
+  background: repeating-linear-gradient(135deg, rgba(0,0,0,.035) 0 10px, transparent 10px 20px), #d8ad79; box-shadow: inset 0 0 0 3px rgba(0,0,0,.08); color: #6f4a23; padding: 20px; }
+.closed .lidblank b { font: 400 clamp(22px, 4vw, 40px) var(--display); letter-spacing: .04em; display: block; }
+.closed .lidblank span { font-size: 16px; max-width: 42ch; display: block; margin-top: 8px; color: #6f4a23; }
+
+/* ---- shelves ---- */
+.shelf { display: grid; gap: 30px; }
+.shelf h3 { margin: 0 0 12px; font: 400 16px var(--display); letter-spacing: .06em; color: #ffe9c7; }
+.plank { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 18px; padding-bottom: 16px; position: relative; }
+.plank::after { content: ""; position: absolute; left: -8px; right: -8px; bottom: 0; height: 12px; border-radius: 3px; background: linear-gradient(180deg, #8a5d3b, #5c3b23); box-shadow: 0 6px 10px rgba(0,0,0,.45); }
+.boxbtn { border: none; padding: 0; background: none; cursor: pointer; text-align: left; display: grid; gap: 8px; color: #ffe9c7; font: inherit; }
+.boxbtn canvas { width: 100%; height: auto; max-width: 100%; aspect-ratio: 16 / 9; border-radius: 3px; box-shadow: 0 2px 0 rgba(0,0,0,.3), 0 10px 14px rgba(0,0,0,.45); transition: transform .15s; display: block; }
+.boxbtn:hover canvas { transform: translateY(-4px) rotate(-.6deg); }
+.boxbtn span { font-size: 14px; color: rgba(255,233,199,.8); line-height: 1.3; }
+.boxbtn em { font-style: normal; justify-self: start; font: 700 11px var(--body); letter-spacing: .1em; text-transform: uppercase; padding: 3px 8px; background: #f7f1e3; color: var(--ink); }
+.boxbtn em.ready { background: #bfe6c4; } .boxbtn em.queued, .boxbtn em.building { background: var(--sticky); }
+.sug { font: 400 19px var(--hand); background: var(--sticky); color: #2c2614; padding: 8px 10px; }
+.emptyshelf { color: #ffe9c7; max-width: 52ch; }
+/* ---- sketch → board scene ---- */
+.scene { background: #fdfdfb; padding: 10px 10px 12px; box-shadow: 0 10px 16px -10px rgba(0,0,0,.5); display: grid; gap: 8px;
+  background-image: linear-gradient(#e3ecf3 1px, transparent 1px), linear-gradient(90deg, #e3ecf3 1px, transparent 1px); background-size: 18px 18px; }
+.scene.board-on { background: #1c1712; background-image: none; }
+.scene-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.scene-tab { border: 2px solid var(--ink); background: none; border-radius: 999px; padding: 4px 12px; font: 700 14px var(--body); cursor: pointer; color: var(--ink); }
+.scene-tab[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.scene.board-on .scene-tab { border-color: #e9dcc7; color: #e9dcc7; } .scene.board-on .scene-tab[aria-pressed="true"] { background: #e9dcc7; color: #1c1712; }
+.scene-note { margin-left: auto; font: 400 18px var(--hand); color: var(--ink-soft); }
+.scene.board-on .scene-note { color: #cbbfa9; }
+.scene canvas { width: 100%; height: auto; max-width: 100%; aspect-ratio: 16 / 9; display: block; }
+.finish { border: none; cursor: pointer; font: 700 14px var(--body); padding: 6px 12px; border-radius: 999px; background: var(--sticky); color: #2c2614; }
+
+/* ---- notebooks ---- */
+.books { display: grid; gap: 26px; }
+.bookbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.book { background: #fdfdfb; border-radius: 6px 12px 12px 6px; padding: 22px 22px 22px 46px; position: relative; box-shadow: 0 18px 30px rgba(0,0,0,.45);
+  background-image: repeating-linear-gradient(180deg, transparent 0 31px, #dde6ee 31px 32px); }
+.book::before { content: ""; position: absolute; left: 14px; top: 16px; bottom: 16px; width: 14px;
+  background: radial-gradient(circle at 7px 7px, #9aa0a6 4px, #555 5px, transparent 6px) 0 0 / 14px 28px repeat-y; }
+.book h3 { margin: 0 0 4px; font: 400 18px var(--display); letter-spacing: .04em; color: var(--ink); }
+.book .sub { color: var(--ink-soft); font-size: 14px; margin-bottom: 14px; }
+.pages { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px; }
+.page { border: none; background: #fff; padding: 10px 10px 12px; text-align: left; cursor: pointer; display: grid; gap: 6px; font: inherit; color: var(--ink);
+  box-shadow: 0 1px 0 #e5e0d5, 0 8px 14px -8px rgba(0,0,0,.35); transform: rotate(var(--tilt, 0deg)); }
+.page canvas { width: 100%; height: auto; aspect-ratio: 16 / 9; max-width: 100%; display: block; }
+.page b { font: 400 24px/1.1 var(--hand); }
+.page .quote { font: 400 18px/1.2 var(--hand); color: var(--ink-soft); }
+.page .meta { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--ink-soft); }
+.page .meta em { font-style: normal; font-weight: 700; color: var(--stamp); }
+@media (prefers-reduced-motion: reduce) { .dots i { animation: none; } .boxbtn:hover canvas { transform: none; } }
+</style>
+
+<div class="bench">
+  <div class="edge">
+    <div class="plate">Board Lab Studio</div>
+    <div class="tabs" role="tablist" aria-label="Views">
+      <button class="tab" role="tab" id="tab-game" aria-selected="true">On the bench</button>
+      <button class="tab" role="tab" id="tab-start" aria-selected="false">Start from a box</button>
+      <button class="tab" role="tab" id="tab-books" aria-selected="false">My notebook</button>
+      <button class="tab" role="tab" id="tab-shelf" aria-selected="false">Our shelf</button>
+    </div>
+    <div class="who" role="group" aria-label="Who's designing?">
+      <span class="burn">Who's designing?</span>
+      <button class="peg" data-who="jack" aria-pressed="false">Jack</button>
+      <button class="peg" data-who="hastings" aria-pressed="false">Hastings</button>
+      <button class="peg" data-who="brooks" aria-pressed="false">Brooks</button>
+      <button class="peg" data-who="grownup" aria-pressed="false">Grown-up</button>
+    </div>
+  </div>
+
+  <div class="work" id="view-game">
+    <section class="clipboard" aria-label="Design chat with Hoot">
+      <div class="clip" aria-hidden="true"></div>
+      <div class="pad">
+        <div class="pad-head">
+          <svg class="owl" viewBox="0 0 52 52" aria-hidden="true">
+            <circle cx="26" cy="26" r="25" fill="#8a5a33"/><circle cx="26" cy="26" r="25" fill="none" stroke="#5c3a1f" stroke-width="2"/>
+            <path d="M10 14 L17 20 M42 14 L35 20" stroke="#5c3a1f" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="18" cy="25" r="8" fill="#f6e7c8"/><circle cx="34" cy="25" r="8" fill="#f6e7c8"/>
+            <circle cx="18" cy="25" r="3.6" fill="#23201c"/><circle cx="34" cy="25" r="3.6" fill="#23201c"/>
+            <circle cx="19.3" cy="23.7" r="1.2" fill="#fff"/><circle cx="35.3" cy="23.7" r="1.2" fill="#fff"/>
+            <path d="M23 32 L26 37 L29 32 Z" fill="#e9a53a"/>
+            <path d="M14 41 Q26 47 38 41" stroke="#c79a6a" stroke-width="2" fill="none"/>
+          </svg>
+          <div><b>Hoot</b><span>helps you design your game</span></div>
+          <button class="speak" id="speak" aria-pressed="false">Read aloud</button>
+        </div>
+        <div class="log" id="log" aria-live="polite"></div>
+        <form class="compose" id="compose">
+          <textarea id="say" rows="1" placeholder="Write a note to Hoot…" aria-label="Your note to Hoot"></textarea>
+          <button class="send" id="send" type="submit">Send</button>
+          <div class="hint">On iPad, tap the microphone on the keyboard to talk instead of typing.</div>
+        </form>
+      </div>
+    </section>
+    <section aria-label="Your game" id="panel-game"></section>
+  </div>
+
+  <section class="shelf" id="view-start" hidden aria-label="Start from a box"></section>
+  <section class="books" id="view-books" hidden aria-label="My notebook"></section>
+  <section class="shelf" id="view-shelf" hidden aria-label="Our shelf"></section>
+</div>
+
+<script>
+// ---------------------------------------------------------------- what the page knows
+const DESIGNERS = {
+  jack: { name: "Jack", level: "a 4th grader (about 9–10): reads well, loves real strategy and clever twists" },
+  hastings: { name: "Hastings", level: "a 1st grader (about 6–7): reads short words; keep sentences very short and offer picture choices" },
+  brooks: { name: "Brooks", level: "in TK (about 4–5): can't read yet — tiny sentences, always picture choices; replies are read aloud" },
+  grownup: { name: "a grown-up", level: "an adult designing for the family" },
+};
+const OUR_PIECES = "Board Arcade (8 chunky pieces that come with the console); Board Bases (6 plain bases — we 3D-print our own toppers on them); fingers (anyone can play with a finger)";
+const STARTERS = [
+  { id: "night-lights", t: "Night Lights", p: "Turn your lantern to find critters hiding in the dark garden.", s: "play", pal: ["#1d3b33", "#ffd166", "#7bdff2", "#fff1a8"], motif: "beams" },
+  { id: "peek-park", t: "Peek Park", p: "Slide a magnifying glass to spot the wanted characters first.", s: "play", pal: ["#6f9b4f", "#ef6f6c", "#5b8def", "#fff4c2"], motif: "lens" },
+  { id: "fizz-lab", t: "Fizzwick's Lab", p: "Pour beakers into each other and discover 25 surprises.", s: "play", pal: ["#241f45", "#ff7ab6", "#64e1c5", "#fff1a8"], motif: "bubbles" },
+  { id: "fairy-garden", t: "Fairy Garden", p: "Grow magical plants that attract fairies to collect.", s: "kid", pal: ["#24493a", "#f7a8d8", "#9be7ff", "#fff1a8"], motif: "petals" },
+  { id: "gumdrop-works", t: "Gumdrop Works", p: "Build a crazy candy factory machine by machine.", s: "kid", pal: ["#8c2f5a", "#ffd84d", "#7ee0d2", "#fff4dc"], motif: "stripes" },
+  { id: "twig-leaf", t: "Twig & Leaf Inventors", p: "Build ant machines from twigs and leaves to carry a berry home.", s: "kid", pal: ["#4c5a24", "#e8a33a", "#c8e07a", "#fff3cf"], motif: "gears" },
+  { id: "circuit-maker", t: "Circuit Maker", p: "Stamp batteries, lights and fans, then solder them to life.", s: "kid", pal: ["#0f4b45", "#ffb84d", "#7fe3ff", "#eafff6"], motif: "traces" },
+  { id: "spirit-board", t: "Spirit Board", p: "Everyone's fingers on the pointer — ask the friendly spirit.", s: "idea", pal: ["#2b2140", "#e8c76a", "#b9a4ff", "#fff3cf"], motif: "rings" },
+  { id: "prism-heist", t: "Prism Heist", p: "Turn mirrors to bend the laser around the guards.", s: "idea", pal: ["#18232f", "#ff4d6d", "#4de1ff", "#ffffff"], motif: "beams" },
+  { id: "campground-caper", t: "Campground Caper", p: "Sneak snacks past the ranger — let go to freeze!", s: "idea", pal: ["#22352b", "#ff9f43", "#9fd2a0", "#fff1d0"], motif: "stars" },
+  { id: "kitchen-rush", t: "Kitchen Rush", p: "Cook orders together before the customers get grumpy.", s: "idea", pal: ["#a8402c", "#ffd166", "#ffffff", "#fff4dc"], motif: "checks" },
+  { id: "teddy-clinic", t: "Teddy Clinic", p: "Use doctor tools to make every patient feel better.", s: "idea", pal: ["#3f78a8", "#ff8f9e", "#ffffff", "#fff4dc"], motif: "plus" },
+  { id: "story-together", t: "Story Together", p: "Everyone secretly picks — the choices mix into the story.", s: "idea", pal: ["#5a2b3c", "#f2c14e", "#9ad1d4", "#fff4dc"], motif: "rings" },
+  { id: "wagon-trail", t: "Wagon Trail", p: "Crank the wagon wheel across the wild trail.", s: "idea", pal: ["#7a4b2a", "#f2c14e", "#9ad1d4", "#fff4dc"], motif: "hills" },
+];
+const ARCHETYPES = "reveal-in-the-dark, search-and-find, combine-and-discover, orders-rush, aim-and-bounce, contraption, cozy-terraform, build-and-upgrade, sneak-and-guard, pretend-world, care-and-heal, story-together, journey-survival, group-touch, tiles-and-melds, hex-strategy, reflex-party, music-toy, secret-hands";
+const MOTIFS = "beams, lens, bubbles, petals, stripes, gears, traces, rings, stars, checks, plus, hills";
+const BOARD_FACTS = `Board is a 24-inch touchscreen TABLE everyone sits around (all four sides). It knows each physical piece's identity, where it is, which way it's turned (very precisely), and whether a hand is touching it, plus when it's put down or picked up. Fingers work too. Great piece ideas: TURN a piece to aim/pour/steer/dial; HOLD it to do something and let go to stop/freeze; PLACE it to stamp/plant/build; SLIDE it to search or carry; put pieces NEXT TO each other to mix or connect; several kids' hands together for team moments; things that only show up inside or under a piece (like a magnifying glass). We 3D-print toppers that sit on Board Bases (beakers, lanterns, wagons, magnifying glasses) with clicky turning collars, cranks, glowing windows, or two parts that slide.`;
+const RULES = `Design rules: one main action a 5-year-old gets in 5 seconds; every action gets an instant fun reaction; everyone plays at once (no waiting); the littlest player has an important job that needs no reading; failing is funny and soft, never scary; there's a "toy mode" with no goal; each round adds a twist; games last 5–20 minutes and end with a celebration; discoveries and collections beat instructions. Always keep the kid's own names, characters and silly ideas.`;
+
+// ---------------------------------------------------------------- state
+let who = null, design = null, turns = [], designId = null, status = "drafting", busy = false, speakOn = false;
+let sample = null, db = null, user = null, shelfRows = undefined, sceneView = null;
+const view = () => sceneView || (design && design.finalized ? "board" : "sketch");
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// ---------------------------------------------------------------- the clipboard
+function addMsg(role, text, choices) {
+  const div = document.createElement("div");
+  div.className = role === "hoot" ? "say-hoot" : role === "kid" ? "say-kid" : "say-note";
+  div.textContent = text;
+  $("#log").appendChild(div);
+  if (choices && choices.length) {
+    const row = document.createElement("div");
+    row.className = "tiles";
+    for (const c of choices) {
+      const b = document.createElement("button");
+      b.className = "tile-btn"; b.type = "button";
+      b.innerHTML = `<span class="pic" aria-hidden="true">${esc(c.emoji || "")}</span>${esc(c.label)}`;
+      b.onclick = () => { if (!busy) send(c.label); };
+      row.appendChild(b);
+    }
+    $("#log").appendChild(row);
+  }
+  $("#log").scrollTop = $("#log").scrollHeight;
+  if (role === "hoot") speak(text);
+}
+function quiet(role, text) { const s = speakOn; speakOn = false; addMsg(role, text); speakOn = s; }
+function thinking(on) {
+  let t = $("#think");
+  if (on && !t) {
+    t = document.createElement("div"); t.id = "think"; t.className = "say-hoot";
+    t.innerHTML = '<span class="dots" aria-label="Hoot is thinking"><i></i><i></i><i></i></span>';
+    $("#log").appendChild(t); $("#log").scrollTop = $("#log").scrollHeight;
+  } else if (!on && t) t.remove();
+}
+function speak(text) {
+  if (!speakOn || !("speechSynthesis" in window)) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, ""));
+    u.rate = who === "brooks" ? 0.9 : 1; u.pitch = 1.1;
+    speechSynthesis.speak(u);
+  } catch { /* no speech here */ }
+}
+
+// ---------------------------------------------------------------- Hoot (Claude)
+function promptFor(kidText, mode) {
+  const d = DESIGNERS[who] || DESIGNERS.grownup;
+  const history = turns.slice(-14).map((t) => `${t.role === "kid" ? d.name : "Hoot"}: ${t.text}`).join("\n");
+  const task = mode === "amp"
+    ? `The kid pressed "Make it amazing". Act as a bold creative director: find the ONE magic moment the family will talk about at dinner, and 3 upgrades that use the physical pieces in ways only Board can do (turning, holding, sliding, pieces together, things revealed under a piece, printed toppers with clicky collars, cranks, glowing windows). Keep everything the kid already chose. Put the 3 upgrades in "choices" so the kid can pick one, update the design (set "magicMoment"), and explain them in kid words in "reply".`
+    : `Continue designing WITH the kid. Ask exactly one good question at a time, like a real game designer would, offer 2–4 picture choices when helpful, and update the design with everything decided so far. If something is fuzzy, fill a sensible default the kid can change.`;
+  return `You are Hoot, a warm, funny owl who helps kids design games for the Board console. You're talking with ${d.name}, ${d.level}. Match their reading level exactly. Never be scary. Celebrate their ideas without gushing.
+
+${BOARD_FACTS}
+
+Pieces this family owns: ${OUR_PIECES}.
+
+${RULES}
+
+Known game shapes (pick the closest as "archetype"): ${ARCHETYPES}.
+
+${task}
+
+Current design (JSON, may be empty): ${JSON.stringify(design || {})}
+
+Conversation so far:
+${history || "(just starting)"}
+${d.name}: ${kidText}
+
+Reply with ONLY a JSON object of this shape:
+{"reply": "Hoot's message, under 45 words, at the kid's level, no emoji",
+ "choices": [{"emoji": "one emoji as a picture for non-readers", "label": "1-3 words"}],
+ "design": {"title": "short fun name", "pitch": "one sentence a 7-year-old would say", "archetype": "one id from the list",
+  "world": "where it happens", "palette": ["#hex deep background", "#hex bright accent", "#hex second accent", "#hex light glow"],
+  "motif": "one of: ${MOTIFS}",
+  "players": "e.g. 1-4", "ages": "e.g. 4+",
+  "coreVerb": "the one physical action, e.g. 'twist a beaker to pour'", "howToPlay": "1-2 sentences", "howToWin": "1 sentence (or 'no winning — it's a toy')",
+  "mode": "coop | versus | toy", "littlestRole": "what the youngest player does", "toyMode": "the no-goal version", "twist": "what changes each round",
+  "magicMoment": "optional",
+  "pieces": [{"piece": "Board Base | Arcade piece | Finger", "role": "what it is in the game (1-3 words)", "topper": "the 3D-printed topper idea", "how": "turn / hold / slide / place / together"}],
+  "knobs": [{"label": "kid words (2-3 words)", "min": 1, "max": 10, "value": 5}]},
+ "readyToBuild": false}
+Set readyToBuild true only when the game has a clear core verb, a way to win (or is a toy), pieces with roles, and the kid seems happy.`;
+}
+async function send(text) {
+  if (!who) { quiet("note", "First pick who's designing — tap a name peg at the top."); return; }
+  if (!text.trim() || busy) return;
+  addMsg("kid", text);
+  turns.push({ role: "kid", text });
+  await ask(text, "chat");
+}
+async function ask(text, mode) {
+  if (!sample) { quiet("note", "Hoot can only talk when this page is open in Claude."); return; }
+  busy = true; setBusy(); thinking(true);
+  try {
+    const out = await sample.json(promptFor(text, mode), { modelTier: mode === "amp" ? "default" : "quick", cache: false });
+    thinking(false);
+    if (out && typeof out === "object") {
+      if (out.design && typeof out.design === "object") design = { ...(design || {}), ...out.design };
+      const reply = String(out.reply || "Ooh. Tell me more!");
+      turns.push({ role: "hoot", text: reply });
+      addMsg("hoot", reply, Array.isArray(out.choices) ? out.choices.slice(0, 4) : []);
+      if (out.readyToBuild && design && !design.finalized) { design.finalized = true; sceneView = null;
+        quiet("note", "The sketch is finished — see it on the Board. Stamp it “Build it!” when you're ready."); }
+      renderGame(); await save();
+    }
+  } catch (e) {
+    thinking(false);
+    quiet("note", e && e.code === "not_granted" ? "Hoot needs permission to talk. Allow Claude when it asks, then try again."
+      : e && e.code === "rate_limited" ? "Hoot needs a little breather. Try again in a minute." : "Hoot got mixed up. Try saying that again.");
+  } finally { busy = false; setBusy(); }
+}
+function setBusy() {
+  $("#send").disabled = busy;
+  document.querySelectorAll(".foil, .stamp-btn").forEach((b) => (b.disabled = busy || !design));
+}
+
+// ---------------------------------------------------------------- box lid art
+function hashOf(s) { let h = 2166136261; for (const ch of String(s)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function rng(seed) { let s = seed || 1; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 100000) / 100000; }; }
+function paintLid(cv, d, small, noTitle) {
+  const W = cv.width, H = cv.height, g = cv.getContext("2d");
+  const pal = Array.isArray(d.palette) && d.palette.length >= 4 ? d.palette : ["#28403a", "#f2b230", "#7bdff2", "#fff1c2"];
+  const [bg, a1, a2, glow] = pal;
+  const r = rng(hashOf(d.title));
+  const motif = d.motif || "rings";
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  // vignette light from the top-left, like a lamp over the bench
+  let grd = g.createRadialGradient(W * 0.25, H * 0.15, 10, W * 0.25, H * 0.15, W * 0.9);
+  grd.addColorStop(0, glow + "40"); grd.addColorStop(1, glow + "00");
+  g.fillStyle = grd; g.fillRect(0, 0, W, H);
+  g.save();
+  const cx = W * (0.62 + r() * 0.2), cy = H * (0.38 + r() * 0.15);
+  if (motif === "beams" || motif === "lens") {
+    for (let i = 0; i < 6; i++) {
+      const ang = -2.6 + i * 0.42 + r() * 0.1;
+      g.fillStyle = (i % 2 ? a2 : a1) + "55";
+      g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, W * 0.9, ang, ang + 0.16); g.closePath(); g.fill();
+    }
+    g.fillStyle = glow; g.beginPath(); g.arc(cx, cy, H * (motif === "lens" ? 0.2 : 0.08), 0, Math.PI * 2); g.fill();
+    if (motif === "lens") { g.lineWidth = H * 0.05; g.strokeStyle = a1; g.stroke(); g.lineCap = "round"; g.beginPath(); g.moveTo(cx + H * 0.15, cy + H * 0.15); g.lineTo(cx + H * 0.34, cy + H * 0.34); g.stroke(); }
+  } else if (motif === "bubbles" || motif === "petals" || motif === "stars") {
+    for (let i = 0; i < 26; i++) {
+      const x = r() * W, y = r() * H * 0.8, s = 4 + r() * H * 0.09;
+      g.fillStyle = [a1, a2, glow][i % 3] + (motif === "bubbles" ? "aa" : "dd");
+      g.beginPath();
+      if (motif === "petals") { g.ellipse(x, y, s, s * 0.5, r() * 3, 0, Math.PI * 2); }
+      else if (motif === "stars") { for (let k = 0; k < 10; k++) { const rr = k % 2 ? s * 0.45 : s; const t = (k / 10) * Math.PI * 2 - Math.PI / 2; g.lineTo(x + Math.cos(t) * rr, y + Math.sin(t) * rr); } g.closePath(); }
+      else { g.arc(x, y, s, 0, Math.PI * 2); }
+      g.fill();
+    }
+  } else if (motif === "stripes" || motif === "checks") {
+    const n = motif === "checks" ? 12 : 9;
+    for (let i = -2; i < n + 4; i++) {
+      g.fillStyle = (i % 2 ? a1 : a2) + "66";
+      if (motif === "checks") { for (let j = 0; j < 8; j++) if ((i + j) % 2) g.fillRect(i * W / n, j * H / 7, W / n, H / 7); }
+      else { g.beginPath(); g.moveTo(i * W / n, 0); g.lineTo(i * W / n + W / n / 2, 0); g.lineTo(i * W / n - W * 0.25, H); g.lineTo(i * W / n - W * 0.25 - W / n / 2, H); g.fill(); }
+    }
+  } else if (motif === "gears" || motif === "plus") {
+    for (let i = 0; i < 7; i++) {
+      const x = r() * W, y = r() * H * 0.75, s = H * (0.06 + r() * 0.12);
+      g.fillStyle = [a1, a2][i % 2] + "bb";
+      if (motif === "plus") { g.fillRect(x - s, y - s * 0.32, s * 2, s * 0.64); g.fillRect(x - s * 0.32, y - s, s * 0.64, s * 2); }
+      else { g.beginPath(); for (let k = 0; k < 24; k++) { const t = (k / 24) * Math.PI * 2; const rr = k % 2 ? s : s * 0.8; g.lineTo(x + Math.cos(t) * rr, y + Math.sin(t) * rr); } g.closePath(); g.fill();
+        g.fillStyle = bg; g.beginPath(); g.arc(x, y, s * 0.3, 0, Math.PI * 2); g.fill(); }
+    }
+  } else if (motif === "traces") {
+    g.lineWidth = H * 0.018; g.lineCap = "round";
+    for (let i = 0; i < 14; i++) {
+      let x = r() * W, y = r() * H * 0.8; g.strokeStyle = [a1, a2][i % 2] + "cc"; g.beginPath(); g.moveTo(x, y);
+      for (let k = 0; k < 4; k++) { if (k % 2) y += (r() - 0.5) * H * 0.4; else x += (r() - 0.5) * W * 0.4; g.lineTo(x, y); }
+      g.stroke(); g.fillStyle = glow; g.beginPath(); g.arc(x, y, H * 0.022, 0, Math.PI * 2); g.fill();
+    }
+  } else if (motif === "hills") {
+    for (let i = 0; i < 4; i++) {
+      g.fillStyle = [a2, a1, a2, bg][i] + (i === 3 ? "ff" : "88"); g.beginPath(); g.moveTo(0, H);
+      for (let x = 0; x <= W; x += W / 24) g.lineTo(x, H * (0.45 + i * 0.1) + Math.sin(x / W * 6 + i * 2 + r()) * H * 0.06);
+      g.lineTo(W, H); g.fill();
+    }
+  } else {
+    for (let i = 8; i > 0; i--) { g.fillStyle = (i % 2 ? a1 : a2) + "55"; g.beginPath(); g.arc(cx, cy, i * H * 0.07, 0, Math.PI * 2); g.fill(); }
+  }
+  g.restore();
+  if (noTitle) return;
+  // title band, set like a real game-box lid
+  const pad = W * 0.05;
+  const title = String(d.title || "Untitled").toUpperCase();
+  let size = small ? H * 0.17 : H * 0.15;
+  g.font = `${size}px Bungee, sans-serif`;
+  while (g.measureText(title).width > W - pad * 2 && size > 10) { size *= 0.92; g.font = `${size}px Bungee, sans-serif`; }
+  const ty = H - pad - (small ? size * 0.4 : size * 1.05);
+  g.fillStyle = "rgba(0,0,0,.35)"; g.fillText(title, pad + 3, ty + 4);
+  g.fillStyle = glow; g.fillText(title, pad, ty);
+  if (!small) {
+    g.font = `${H * 0.055}px "Atkinson Hyperlegible", sans-serif`;
+    g.fillStyle = "#ffffffd9";
+    const line = String(d.pitch || "");
+    wrap(g, line, pad, ty + H * 0.09, W - pad * 2, H * 0.065, 2);
+    // corner badge: players · ages, like the real thing
+    const badge = `${d.players || "1-4"} PLAYERS · AGES ${d.ages || "4+"}`;
+    g.font = `${H * 0.04}px Bungee, sans-serif`;
+    const bw = g.measureText(badge).width + H * 0.06;
+    g.fillStyle = a1; g.fillRect(W - bw - pad * 0.6, pad * 0.6, bw, H * 0.08);
+    g.fillStyle = bg; g.fillText(badge, W - bw - pad * 0.6 + H * 0.03, pad * 0.6 + H * 0.057);
+  }
+}
+function wrap(g, text, x, y, maxW, lh, maxLines) {
+  const words = text.split(/\s+/); let line = "", n = 0;
+  for (const w of words) {
+    const t = line ? line + " " + w : w;
+    if (g.measureText(t).width > maxW && line) { g.fillText(line, x, y); y += lh; line = w; if (++n >= maxLines - 1) break; } else line = t;
+  }
+  if (line && n < maxLines) g.fillText(line, x, y);
+}
+
+// ---------------------------------------------------------------- sketch → board
+const SPOTS = [[0.24, 0.66], [0.74, 0.34], [0.5, 0.52], [0.2, 0.3], [0.8, 0.7], [0.5, 0.2], [0.35, 0.82], [0.66, 0.84]];
+function drawScene(cv, d, mode, small) { if (!cv) return; (mode === "board" ? drawBoard : drawSketch)(cv, d, !!small); }
+
+// Pencil on graph paper: wobbly double lines, hatching, hand-written labels.
+function drawSketch(cv, d, small) {
+  const W = cv.width, H = cv.height, g = cv.getContext("2d"), r = rng(hashOf((d.title || "") + "sketch"));
+  g.clearRect(0, 0, W, H);
+  if (small) { g.fillStyle = "#fdfdfb"; g.fillRect(0, 0, W, H); g.strokeStyle = "#e3ecf3"; g.lineWidth = 1;
+    for (let x = 0; x < W; x += 16) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
+    for (let y = 0; y < H; y += 16) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); } }
+  const lead = "rgba(45,45,52,";
+  const wob = (pts, close, w = 1) => {
+    for (let pass = 0; pass < 2; pass++) {
+      g.strokeStyle = lead + (pass ? ".35)" : ".8)"); g.lineWidth = (W / 640) * (pass ? 1 : 1.6) * w; g.lineCap = "round"; g.lineJoin = "round";
+      g.beginPath();
+      const all = close ? [...pts, pts[0]] : pts;
+      all.forEach(([x, y], i) => {
+        const jx = (r() - 0.5) * W * 0.004, jy = (r() - 0.5) * W * 0.004;
+        if (i === 0) g.moveTo(x + jx, y + jy); else {
+          const [px, py] = all[i - 1]; const mx = (px + x) / 2 + (r() - 0.5) * W * 0.006, my = (py + y) / 2 + (r() - 0.5) * W * 0.006;
+          g.quadraticCurveTo(mx, my, x + jx, y + jy); }
+      });
+      g.stroke();
+    }
+  };
+  const circ = (x, y, rad, w) => { const pts = []; for (let i = 0; i <= 18; i++) { const t = (i / 18) * Math.PI * 2 + 0.3; pts.push([x + Math.cos(t) * rad * (1 + (r() - 0.5) * 0.06), y + Math.sin(t) * rad * (1 + (r() - 0.5) * 0.06)]); } wob(pts, false, w); };
+  const hand = (text, x, y, size, align = "left") => { g.font = `${size}px "Patrick Hand", cursive`; g.fillStyle = lead + ".85)"; g.textAlign = align; g.textBaseline = "middle"; g.fillText(text, x, y); };
+  const arrow = (x1, y1, x2, y2) => { wob([[x1, y1], [(x1 + x2) / 2 + (r() - .5) * 20, (y1 + y2) / 2 + (r() - .5) * 20], [x2, y2]]);
+    const a = Math.atan2(y2 - y1, x2 - x1), h = W * 0.016; wob([[x2 - Math.cos(a - .5) * h, y2 - Math.sin(a - .5) * h], [x2, y2], [x2 - Math.cos(a + .5) * h, y2 - Math.sin(a + .5) * h]]); };
+  // the table
+  const m = W * 0.06, bx = m, by = H * 0.13, bw = W - m * 2, bh = H - by - H * 0.08;
+  wob([[bx, by], [bx + bw, by], [bx + bw, by + bh], [bx, by + bh]], true, 1.4);
+  wob([[bx + bw * .03, by + bh * .05], [bx + bw * .97, by + bh * .05], [bx + bw * .97, by + bh * .95], [bx + bw * .03, by + bh * .95]], true, .8);
+  hand(small ? (d.title || "") : `sketch: ${d.title || "our game"}`, m, H * 0.065, H * (small ? .085 : .065));
+  if (!small) hand("Board", bx + bw - 6, by - H * 0.03, H * 0.04, "right");
+  // a few doodles of the world, lightly hatched
+  for (let i = 0; i < (small ? 4 : 7); i++) {
+    const x = bx + bw * (.1 + r() * .8), y = by + bh * (.12 + r() * .76), rad = H * (.03 + r() * .05);
+    g.save(); g.globalAlpha = .45; circ(x, y, rad, .7);
+    g.beginPath(); g.arc(x, y, rad, 0, Math.PI * 2); g.clip();
+    g.strokeStyle = lead + ".25)"; g.lineWidth = 1; for (let k = -rad; k < rad; k += 6) { g.beginPath(); g.moveTo(x + k, y - rad); g.lineTo(x + k + rad, y + rad); g.stroke(); }
+    g.restore();
+  }
+  // pieces with how they move
+  const pcs = (d.pieces || []).filter((p) => !/finger/i.test(p.piece || "")).slice(0, small ? 4 : 6);
+  pcs.forEach((p, i) => {
+    const [fx, fy] = SPOTS[i]; const x = bx + bw * fx, y = by + bh * fy, rad = H * .065;
+    circ(x, y, rad, 1.3);
+    wob([[x - rad * .25, y - rad * .95], [x, y - rad * 1.35], [x + rad * .25, y - rad * .95]]); // nose
+    const how = String(p.how || "").toLowerCase();
+    if (how.includes("turn")) { const pts = []; for (let k = 0; k <= 10; k++) { const t = -2.4 + k * .17; pts.push([x + Math.cos(t) * rad * 1.5, y + Math.sin(t) * rad * 1.5]); } wob(pts); const [ex, ey] = pts[pts.length - 1]; wob([[ex - 10, ey - 4], [ex, ey], [ex - 2, ey - 12]]); }
+    else if (how.includes("slide") || how.includes("carry")) arrow(x + rad * 1.2, y, x + rad * 2.8, y - rad * .6);
+    else if (how.includes("place") || how.includes("stamp")) { arrow(x, y - rad * 2.6, x, y - rad * 1.5); }
+    if (!small) hand(String(p.role || ""), x + rad * 1.25, y + rad * 1.1, H * .045);
+    if (how.includes("together") && pcs[i + 1]) { const [nx, ny] = SPOTS[i + 1]; g.setLineDash([6, 8]); wob([[x, y], [bx + bw * nx, by + bh * ny]], false, .6); g.setLineDash([]); }
+  });
+  if (!small && d.magicMoment) { const t = String(d.magicMoment); g.save(); hand("★ " + (t.length > 60 ? t.slice(0, 58) + "…" : t), bx + bw - 10, by + bh + H * .045, H * .04, "right"); g.restore(); }
+}
+
+// The real thing: wood-framed Board, the game on the screen, printed pieces on the glass.
+function drawBoard(cv, d, small) {
+  const W = cv.width, H = cv.height, g = cv.getContext("2d");
+  const pal = Array.isArray(d.palette) && d.palette.length >= 4 ? d.palette : ["#28403a", "#f2b230", "#7bdff2", "#fff1c2"];
+  g.fillStyle = "#1c1712"; g.fillRect(0, 0, W, H);
+  const fx = W * .05, fy = H * .06, fw = W - fx * 2, fh = H - fy * 2;
+  // wood frame
+  let grd = g.createLinearGradient(fx, 0, fx + fw, 0);
+  grd.addColorStop(0, "#6b4329"); grd.addColorStop(.5, "#8a5a37"); grd.addColorStop(1, "#6b4329");
+  g.fillStyle = "rgba(0,0,0,.6)"; g.beginPath(); g.roundRect(fx + 6, fy + 14, fw, fh, H * .05); g.fill();
+  g.fillStyle = grd; g.beginPath(); g.roundRect(fx, fy, fw, fh, H * .05); g.fill();
+  g.strokeStyle = "rgba(0,0,0,.15)"; g.lineWidth = 1;
+  for (let y = fy + 6; y < fy + fh; y += 7) { g.beginPath(); g.moveTo(fx + 10, y); g.bezierCurveTo(fx + fw * .3, y + 3, fx + fw * .6, y - 3, fx + fw - 10, y); g.stroke(); }
+  // glass
+  const sx = fx + fw * .045, sy = fy + fh * .07, sw = fw - fw * .09, sh = fh - fh * .14;
+  g.fillStyle = "#050607"; g.beginPath(); g.roundRect(sx - 6, sy - 6, sw + 12, sh + 12, 10); g.fill();
+  const off = document.createElement("canvas"); off.width = 640; off.height = 360;
+  paintLid(off, d, true, true);
+  g.save(); g.beginPath(); g.roundRect(sx, sy, sw, sh, 6); g.clip(); g.drawImage(off, sx, sy, sw, sh);
+  grd = g.createLinearGradient(sx, sy, sx + sw, sy + sh); grd.addColorStop(0, "rgba(255,255,255,.10)"); grd.addColorStop(.4, "rgba(255,255,255,0)");
+  g.fillStyle = grd; g.fillRect(sx, sy, sw, sh); g.restore();
+  // pieces standing on the glass
+  const pcs = (d.pieces || []).filter((p) => !/finger/i.test(p.piece || "")).slice(0, small ? 4 : 6);
+  const cols = [pal[1], pal[2], "#5aa469", "#b05fc4", "#e0574f", "#3aa0a0"];
+  pcs.forEach((p, i) => {
+    const [px, py] = SPOTS[i]; const x = sx + sw * px, y = sy + sh * py, rad = sh * (small ? .09 : .075);
+    const glowG = g.createRadialGradient(x, y, rad * .6, x, y, rad * 2.4); glowG.addColorStop(0, pal[3] + "99"); glowG.addColorStop(1, pal[3] + "00");
+    g.fillStyle = glowG; g.beginPath(); g.arc(x, y, rad * 2.4, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "rgba(0,0,0,.45)"; g.beginPath(); g.ellipse(x + rad * .25, y + rad * .35, rad * 1.08, rad * .95, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#2a2a2e"; g.beginPath(); g.arc(x, y, rad * 1.05, 0, Math.PI * 2); g.fill();          // official base
+    const c = cols[i % cols.length] || "#d9822b";
+    const tg = g.createRadialGradient(x - rad * .35, y - rad * .4, rad * .1, x, y, rad);
+    tg.addColorStop(0, "#ffffff"); tg.addColorStop(.3, c); tg.addColorStop(1, c);
+    g.fillStyle = tg; g.beginPath(); g.arc(x, y - rad * .1, rad * .86, 0, Math.PI * 2); g.fill();          // printed topper
+    g.strokeStyle = "rgba(0,0,0,.25)"; g.lineWidth = rad * .08; g.stroke();
+    g.fillStyle = pal[3]; g.beginPath(); g.moveTo(x, y - rad * 1.32); g.lineTo(x - rad * .22, y - rad * .98); g.lineTo(x + rad * .22, y - rad * .98); g.fill(); // nose
+    g.font = `${rad * .8}px Bungee, sans-serif`; g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText(String(p.role || "?").trim().charAt(0).toUpperCase(), x, y - rad * .08);
+    if (!small) {
+      const label = String(p.role || ""); g.font = `${sh * .04}px "Atkinson Hyperlegible", sans-serif`;
+      const w = g.measureText(label).width + 16; g.fillStyle = "rgba(10,10,12,.72)"; g.beginPath(); g.roundRect(x - w / 2, y + rad * 1.2, w, sh * .065, 6); g.fill();
+      g.fillStyle = "#fff"; g.fillText(label, x, y + rad * 1.2 + sh * .033);
+    }
+  });
+}
+
+// ---------------------------------------------------------------- the box on the bench
+const statusTag = (s) => ({ drafting: "Draft · saved as you go", queued: "Waiting in the workshop", building: "In the workshop", designed: "Designed · check the shelf", ready: "Ready to play" }[s] || s);
+function renderGame() {
+  const el = $("#panel-game");
+  if (!design || !design.title) {
+    el.innerHTML = `<div class="box closed"><div class="lidblank"><div><b>Your game's box</b>
+      <span>Pick who's designing, then tell Hoot what your game is about. The box fills up as you talk: the lid, the rules, the pieces and the dials.</span></div></div>
+      <button class="plain" type="button" id="go-start">Or start from a box on the shelf</button></div>`;
+    $("#go-start").onclick = () => selectTab("start");
+    return;
+  }
+  const d = design;
+  const pal = Array.isArray(d.palette) ? d.palette : [];
+  const tokenColors = [pal[1] || "#d9822b", pal[2] || "#3f8fd8", "#5aa469", "#b05fc4", "#e0574f", "#3aa0a0"];
+  const rule = (h, v) => (v ? `<div class="rule"><h4>${esc(h)}</h4><p>${esc(v)}</p></div>` : "");
+  const pieces = (d.pieces || []).slice(0, 8);
+  const knobs = (d.knobs || []).slice(0, 4);
+  el.innerHTML = `<article class="box">
+    <div class="lid"><canvas id="lid" width="1280" height="720" role="img" aria-label="Box lid for ${esc(d.title)}"></canvas>
+      ${status !== "drafting" ? `<div class="stamped">${esc(status === "ready" ? "Ready to play" : "In the workshop")}</div>` : ""}</div>
+    <div class="scene${view() === "board" ? " board-on" : ""}" id="scene-wrap">
+      <div class="scene-bar">
+        <button class="scene-tab" type="button" id="v-sketch" aria-pressed="${view() === "sketch"}">Sketch</button>
+        <button class="scene-tab" type="button" id="v-board" aria-pressed="${view() === "board"}">On the Board</button>
+        ${d.finalized ? `<span class="scene-note">what it looks like on the table</span>` : `<button class="finish" type="button" id="finish">Finish the sketch</button><span class="scene-note">still sketching…</span>`}
+      </div>
+      <canvas id="scene" width="1280" height="720" role="img" aria-label="${d.finalized ? "Preview of the game on the Board" : "Pencil sketch of the game on the Board"}"></canvas>
+    </div>
+    <div class="insert">
+      <div class="leaflet">
+        <h3>How to play</h3>
+        <div class="by">A game by ${esc(DESIGNERS[who]?.name || "our family")}${d.world ? " · set in " + esc(d.world) : ""}</div>
+        ${rule("Object of the game", d.howToWin)}${rule("What you do", d.coreVerb)}${rule("How it goes", d.howToPlay)}
+        ${rule("Every round", d.twist)}${rule("Youngest player", d.littlestRole)}${rule("Just playing", d.toyMode)}${rule("The magic moment", d.magicMoment)}
+      </div>
+      <div class="right">
+        ${pieces.length ? `<div class="trayw"><h4>In the box</h4><div class="tray">${pieces.map((p, i) => `
+          <div class="well" title="${esc(p.topper ? "3D print: " + p.topper : "")}"><div class="hole"><div class="token" style="--c:${esc(tokenColors[i % tokenColors.length])}">${esc((p.role || "?").trim().charAt(0).toUpperCase())}</div></div>
+          <b>${esc(p.role)}</b><small>${esc(p.piece)}${p.how ? " · " + esc(p.how) : ""}</small></div>`).join("")}</div></div>` : ""}
+        ${knobs.length ? `<div class="dials"><h4>Tuning dials</h4><div class="dialrow">${knobs.map((k, i) => `
+          <div class="dial"><div class="knob" role="slider" tabindex="0" id="knob${i}" data-i="${i}" aria-label="${esc(k.label)}" aria-valuemin="${+k.min || 0}" aria-valuemax="${+k.max || 10}" aria-valuenow="${+k.value || 5}"><i></i></div>
+          <output id="kv${i}">${+k.value || 5}</output><span>${esc(k.label)}</span></div>`).join("")}</div></div>` : ""}
+      </div>
+    </div>
+    <div class="actions">
+      <button class="stamp-btn" type="button" id="build">Build it!</button>
+      <button class="foil" type="button" id="amp">Make it amazing</button>
+      <button class="plain" type="button" id="fresh">New game</button>
+      <span class="tag">${esc(statusTag(status))}</span>
+    </div>
+  </article>`;
+  const lid = $("#lid");
+  const paint = () => { paintLid(lid, d); drawScene($("#scene"), d, view()); };
+  paint();
+  if (document.fonts) document.fonts.ready.then(paint);
+  const show = (board) => { sceneView = board ? "board" : "sketch"; renderGame(); };
+  $("#v-sketch").onclick = () => show(false);
+  $("#v-board").onclick = () => show(true);
+  if ($("#finish")) $("#finish").onclick = () => { design.finalized = true; sceneView = "board"; save(); renderGame();
+    addMsg("hoot", "Your sketch is finished! Here's how it looks on the real Board."); };
+  knobs.forEach((k, i) => wireKnob($("#knob" + i), i));
+  $("#build").onclick = build;
+  $("#amp").onclick = () => { if (!busy && who) { addMsg("kid", "Make it amazing!"); turns.push({ role: "kid", text: "Make it amazing!" }); ask("Make it amazing!", "amp"); } };
+  $("#fresh").onclick = () => fresh();
+  setBusy();
+}
+
+// A brass dial: turn it (drag around it, or use arrow keys) — like turning a Board piece.
+function wireKnob(el, i) {
+  const k = design.knobs[i]; const min = +k.min || 0, max = +k.max || 10;
+  const set = (v, commit) => {
+    v = Math.max(min, Math.min(max, Math.round(v)));
+    k.value = v; el.setAttribute("aria-valuenow", v); $("#kv" + i).textContent = v;
+    el.querySelector("i").style.transform = `rotate(${-135 + ((v - min) / Math.max(1, max - min)) * 270}deg)`;
+    if (commit) save();
+  };
+  set(+k.value || min, false);
+  let dragging = false;
+  const fromPointer = (e) => {
+    const r = el.getBoundingClientRect();
+    let a = Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180 / Math.PI + 90;
+    if (a > 180) a -= 360; a = Math.max(-135, Math.min(135, a));
+    set(min + ((a + 135) / 270) * (max - min), false);
+  };
+  el.addEventListener("pointerdown", (e) => { dragging = true; el.setPointerCapture(e.pointerId); fromPointer(e); });
+  el.addEventListener("pointermove", (e) => { if (dragging) fromPointer(e); });
+  el.addEventListener("pointerup", () => { if (dragging) { dragging = false; save(); } });
+  el.addEventListener("keydown", (e) => {
+    if (["ArrowUp", "ArrowRight"].includes(e.key)) { e.preventDefault(); set(k.value + 1, true); }
+    if (["ArrowDown", "ArrowLeft"].includes(e.key)) { e.preventDefault(); set(k.value - 1, true); }
+  });
+}
+
+// ---------------------------------------------------------------- shelves
+function boxButton(d, sub, chip, chipClass) {
+  return `<button class="boxbtn" type="button" data-key="${esc(d._key)}"><canvas width="640" height="360" data-lid="${esc(d._key)}"></canvas>
+    ${chip ? `<em class="${esc(chipClass || "")}">${esc(chip)}</em>` : ""}<span>${esc(sub)}</span></button>`;
+}
+function paintAll(root, map) {
+  const go = () => root.querySelectorAll("canvas[data-lid]").forEach((c) => paintLid(c, map[c.dataset.lid], true));
+  go(); if (document.fonts) document.fonts.ready.then(go);
+}
+function renderStarters() {
+  const el = $("#view-start"); const map = {};
+  const row = (s, h) => { const items = STARTERS.filter((x) => x.s === s); items.forEach((x) => (map[x.id] = { _key: x.id, title: x.t, palette: x.pal, motif: x.motif }));
+    return `<div><h3>${h}</h3><div class="plank">${items.map((x) => boxButton(map[x.id], x.p, x.s === "play" ? "Playable now" : x.s === "kid" ? "Our idea" : "")).join("")}</div></div>`; };
+  el.innerHTML = row("play", "Games you can play now") + row("kid", "Our family's ideas") + row("idea", "More boxes to remix");
+  paintAll(el, map);
+  el.querySelectorAll(".boxbtn").forEach((b) => (b.onclick = () => {
+    const s = STARTERS.find((x) => x.id === b.dataset.key);
+    selectTab("game");
+    if (!who) { quiet("note", "First pick who's designing — tap a name peg at the top."); return; }
+    fresh(true);
+    design = { title: s.t, pitch: s.p, palette: s.pal, motif: s.motif, remixOf: s.id };
+    renderGame();
+    send(`Let's make our own version of ${s.t}! ${s.p}`);
+  }));
+}
+function renderShelf() {
+  const el = $("#view-shelf");
+  if (!db) { el.innerHTML = `<div><h3>Our shelf</h3><p class="emptyshelf">Saved games appear here when this page is open in Claude.</p></div>`; return; }
+  if (shelfRows === undefined) { el.innerHTML = `<div><h3>Our shelf</h3><p class="emptyshelf">Dusting off the shelf…</p></div>`; return; }
+  const boxes = shelfRows.filter((r) => r.status && r.status !== "drafting");
+  if (!boxes.length) { el.innerHTML = `<div><h3>Our shelf</h3><p class="emptyshelf">No boxes yet. Every idea is kept in your notebook; stamp one “Build it!” and the workshop turns it into a real Board game, with pieces you can 3D-print.</p></div>`; return; }
+  const map = {};
+  boxes.forEach((r) => (map[r.id] = { _key: r.id, title: r.title, palette: r.design?.palette, motif: r.design?.motif }));
+  el.innerHTML = `<div><h3>Our shelf</h3><div class="plank">${boxes.map((r) => boxButton(map[r.id], `${r.designerName || ""} · ${r.pitch || ""}`, statusTag(r.status), r.status)).join("")}</div>
+    ${boxes.filter((r) => r.suggestion).map((r) => `<p class="sug">Hoot's idea for ${esc(r.title)} after playtesting: ${esc(r.suggestion)}</p>`).join("")}</div>`;
+  paintAll(el, map);
+  el.querySelectorAll(".boxbtn").forEach((b) => (b.onclick = () => openDesign(shelfRows.find((r) => r.id === b.dataset.key))));
+}
+// Each kid's notebook: every idea they've had, newest first, as sketchbook pages.
+let bookOwner = null;
+function renderBooks() {
+  const el = $("#view-books");
+  const owner = bookOwner || who || "jack";
+  const pegs = Object.entries(DESIGNERS).map(([id, d]) => `<button class="peg" type="button" data-book="${id}" aria-pressed="${id === owner}">${esc(id === "grownup" ? "Grown-ups" : d.name)}</button>`).join("");
+  const head = `<div class="bookbar"><span class="burn">Whose notebook?</span>${pegs}</div>`;
+  if (!db || shelfRows === undefined) {
+    el.innerHTML = head + `<div class="book"><h3>${esc(DESIGNERS[owner].name)}'s notebook</h3><p class="sub">${db ? "Opening the notebook…" : "Notebooks appear when this page is open in Claude."}</p></div>`;
+  } else {
+    const mine = shelfRows.filter((r) => (r.who || "grownup") === owner);
+    el.innerHTML = head + `<div class="book"><h3>${esc(owner === "grownup" ? "The grown-ups'" : DESIGNERS[owner].name + "'s")} notebook</h3>
+      <p class="sub">${mine.length ? `${mine.length} idea${mine.length === 1 ? "" : "s"} so far` : "Empty pages, waiting for the first idea. Design a game with Hoot and it lands here."}</p>
+      <div class="pages">${mine.map((r, i) => {
+        const first = (r.turns || []).find((t) => t.role === "kid");
+        const date = r.updatedAt ? new Date(r.updatedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "";
+        return `<button class="page" type="button" data-open="${esc(r.id)}" style="--tilt:${(i % 3 - 1) * 0.8}deg">
+          <canvas width="640" height="360" data-sketch="${esc(r.id)}"></canvas><b>${esc(r.title || "Untitled idea")}</b>
+          ${first ? `<span class="quote">“${esc(first.text.slice(0, 80))}”</span>` : ""}
+          <span class="meta"><span>${esc(date)}</span><em>${esc(statusTag(r.status || "drafting"))}</em></span></button>`;
+      }).join("")}</div></div>`;
+    const draw = () => el.querySelectorAll("canvas[data-sketch]").forEach((c) => {
+      const r = mine.find((x) => x.id === c.dataset.sketch);
+      if (r && r.design) drawScene(c, r.design, r.design.finalized ? "board" : "sketch", true);
+    });
+    draw(); if (document.fonts) document.fonts.ready.then(draw);
+    el.querySelectorAll("[data-open]").forEach((b) => (b.onclick = () => openDesign(mine.find((r) => r.id === b.dataset.open))));
+  }
+  el.querySelectorAll("[data-book]").forEach((b) => (b.onclick = () => { bookOwner = b.dataset.book; renderBooks(); }));
+}
+
+function openDesign(r) {
+  sceneView = null;
+  designId = r.id; design = r.design || null; turns = r.turns || []; status = r.status || "drafting";
+  if (r.who && DESIGNERS[r.who]) pickWho(r.who, true);
+  $("#log").innerHTML = "";
+  for (const t of turns.slice(-20)) quiet(t.role, t.text);
+  selectTab("game"); renderGame();
+}
+
+// ---------------------------------------------------------------- saving & building
+async function save() {
+  if (!db || !design) return;
+  try {
+    if (!designId) designId = "g" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    await db.collection("designs").doc(designId).set({
+      title: design.title || "Untitled game", pitch: design.pitch || "", who, designerName: DESIGNERS[who]?.name || "",
+      design, turns: turns.slice(-30), status, updatedAt: Date.now(),
+      createdBy: user ? await user.id().catch(() => null) : null,
+    });
+  } catch { /* keep designing; the next save retries */ }
+}
+async function build() {
+  if (!design) return;
+  status = "queued"; await save(); renderGame();
+  quiet("note", "Stamped! The workshop designs the full rules, the printable pieces and the code, tests it, and puts it on the shelf when it's ready to play.");
+  addMsg("hoot", "Your game is off to the workshop. I'll put it on the shelf when it's ready to play!");
+}
+function fresh(silent) {
+  sceneView = null;
+  design = null; turns = []; designId = null; status = "drafting";
+  $("#log").innerHTML = "";
+  if (silent !== true) greet();
+  renderGame();
+}
+
+// ---------------------------------------------------------------- who & views
+function pickWho(id, silent) {
+  who = id;
+  document.querySelectorAll(".peg").forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.who === id)));
+  speakOn = id === "brooks" || id === "hastings";
+  $("#speak").setAttribute("aria-pressed", String(speakOn));
+  if (!silent && !turns.length) greet();
+}
+function greet() {
+  $("#log").innerHTML = "";
+  const n = DESIGNERS[who]?.name;
+  if (!n) { quiet("note", "Tap a name peg at the top to start designing."); return; }
+  addMsg("hoot", `Hi ${n}! Let's make a game. What should it be about?`,
+    [{ emoji: "🧪", label: "Potions" }, { emoji: "🐉", label: "Dragons" }, { emoji: "🍬", label: "Candy" }, { emoji: "🧚", label: "Fairies" }]);
+}
+function selectTab(name) {
+  for (const t of ["game", "start", "books", "shelf"]) $("#tab-" + t).setAttribute("aria-selected", String(t === name));
+  $("#view-game").hidden = name !== "game"; $("#view-start").hidden = name !== "start";
+  $("#view-books").hidden = name !== "books"; $("#view-shelf").hidden = name !== "shelf";
+  if (name === "start") renderStarters();
+  if (name === "books") renderBooks();
+  if (name === "shelf") renderShelf();
+}
+document.querySelectorAll(".peg").forEach((c) => (c.onclick = () => pickWho(c.dataset.who)));
+$("#tab-game").onclick = () => selectTab("game");
+$("#tab-start").onclick = () => selectTab("start");
+$("#tab-shelf").onclick = () => selectTab("shelf");
+$("#tab-books").onclick = () => selectTab("books");
+$("#speak").onclick = () => { speakOn = !speakOn; $("#speak").setAttribute("aria-pressed", String(speakOn)); if (!speakOn) try { speechSynthesis.cancel(); } catch {} };
+$("#compose").addEventListener("submit", (e) => { e.preventDefault(); const t = $("#say").value; $("#say").value = ""; send(t); });
+$("#say").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#compose").requestSubmit(); } });
+
+// ---------------------------------------------------------------- boot
+greet();
+renderGame();
+(async () => {
+  if (!window.claude) return;
+  [sample, db, user] = await Promise.all([claude.use("sample"), claude.use("db"), claude.use("user")]);
+  if (!db) return;
+  const timer = setTimeout(() => { shelfRows = []; if (!$("#view-shelf").hidden) renderShelf(); }, 10000);
+  db.collection("designs").orderBy("updatedAt", "desc").limit(60).onSnapshot((snap) => {
+    clearTimeout(timer);
+    shelfRows = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    if (!$("#view-shelf").hidden) renderShelf();
+    if (!$("#view-books").hidden) renderBooks();
+    const mine = shelfRows.find((r) => r.id === designId);
+    if (mine && mine.status !== status) { status = mine.status; renderGame(); }
+  }, () => { clearTimeout(timer); shelfRows = []; });
+})();
+</script>
