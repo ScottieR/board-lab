@@ -27,6 +27,7 @@
   color-scheme: light;
 }
 html, body { height: 100%; }
+[hidden] { display: none !important; }
 body {
   color: var(--ink); font-family: var(--body); font-size: 17px; line-height: 1.45;
   background-color: var(--wood);
@@ -103,7 +104,7 @@ button:focus-visible, textarea:focus-visible, [role="slider"]:focus-visible { ou
   background-image: repeating-linear-gradient(0deg, rgba(0,0,0,.02) 0 2px, transparent 2px 5px); min-width: 0; display: grid; gap: 14px; }
 .lid { position: relative; border-radius: 4px; overflow: hidden; box-shadow: 0 1px 0 rgba(255,255,255,.4) inset, 0 4px 10px rgba(0,0,0,.3); }
 .lid canvas { display: block; width: 100%; height: auto; max-width: 100%; aspect-ratio: 16 / 9; }
-.stamped { position: absolute; right: 18px; top: 18px; transform: rotate(-9deg); border: 4px solid var(--stamp); color: var(--stamp); font: 400 18px var(--display);
+.stamped { position: absolute; left: 18px; top: 18px; transform: rotate(-7deg); border: 4px solid var(--stamp); color: var(--stamp); font: 400 18px var(--display);
   letter-spacing: .06em; padding: 6px 10px; border-radius: 6px; background: rgba(255,255,255,.75); mix-blend-mode: multiply; }
 .insert { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; }
 @media (max-width: 640px) { .insert { grid-template-columns: 1fr; } }
