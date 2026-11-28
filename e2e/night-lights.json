@@ -1,0 +1,13 @@
+{
+  "game": "night-lights",
+  "story": "A lantern placed next to a hidden critter and turned to face it finds it. A second lantern pointed at empty space finds nothing on its own.",
+  "steps": [
+    { "goto": "#night-lights" },
+    { "expect": "window.__world.withTag('hidden').length", "atLeast": 6, "why": "a round starts with at least 6 hidden critters" },
+    { "expect": "window.__world.withTag('hidden').filter(t => !t.tags.has('shy')).length", "atLeast": 1, "why": "round 1 has ordinary (non-shy) critters" },
+    { "drop": 1, "at": "js:(() => { const t = window.__world.withTag('hidden').find(t => !t.tags.has('shy')); return [Math.max(130, t.x - 220), t.y]; })()" },
+    { "wait": 1200 },
+    { "expect": "window.__world.teamScore", "atLeast": 1, "why": "a lantern facing a critter (0° points right, toward it) finds it" },
+    { "screenshot": "found" }
+  ]
+}

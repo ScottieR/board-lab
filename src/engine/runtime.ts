@@ -33,6 +33,7 @@ export function createRecipeGame(recipe: GameRecipe): Game {
     world.clearThings();
     world.banner = null;
     for (const v of verbs) v.onRound?.();
+    world.log("round-start");
   };
   world.startRound();
   // Handy for debugging and automated playtests in the browser.
@@ -55,6 +56,8 @@ export function createRecipeGame(recipe: GameRecipe): Game {
     update(input: InputFrame, dt: number) {
       world.time += dt;
       world.input = input;
+      for (const c of input.placed) world.log("placed", { glyph: c.glyphId, role: world.roleOf(c) });
+      for (const c of input.lifted) world.log("lifted", { glyph: c.glyphId });
       world.lights = [];
       world.focus = [];
       for (const v of updateOrder) v.update?.(dt);

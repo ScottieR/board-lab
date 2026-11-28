@@ -84,6 +84,19 @@ export class World {
     this.sfx.root = this.style.rootHz;
   }
 
+  // ---- play log -----------------------------------------------------------
+  /**
+   * One JSON line per meaningful moment, for stage 9 (learning from real
+   * play). On the Board, read them with `board-connect logs <appId>`; they
+   * never leave the device unless you pull them.
+   */
+  log(type: string, data: Record<string, unknown> = {}): void {
+    console.info("[playlog]", JSON.stringify({
+      t: Math.round(this.time * 10) / 10, game: this.recipe.id, round: this.round, type,
+      pieces: this.input.pieces.length, fingers: this.input.fingers.length, ...data,
+    }));
+  }
+
   // ---- events -------------------------------------------------------------
   on(event: string, fn: Handler): void {
     const list = this.handlers.get(event) ?? [];
@@ -157,9 +170,11 @@ export class World {
     else this.teamScore += points;
     this.fx.float(x, y - 60, `+${points}`, this.style.palette.glow, 46);
     this.emit("scored", { seat, points });
+    this.log("scored", { seat, points, x: Math.round(x), y: Math.round(y) });
   }
   celebrate(text: string, sub?: string, seconds = 3): void {
     this.banner = { text, sub, start: this.time, until: this.time + seconds };
+    this.log("celebrate", { text });
     this.fx.confetti(BOARD_W / 2, BOARD_H / 2, ["🎉", "⭐", "✨", "🎈"], 26);
     this.sfx.play("tada");
   }

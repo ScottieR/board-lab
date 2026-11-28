@@ -7,3 +7,4 @@ public/model.tflite
 *.tflite
 .DS_Store
 playtest/
+pieces/out/

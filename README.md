@@ -29,6 +29,16 @@ Games: `#night-lights` (default) · `#peek-park` · `#fizz-lab` · `#sandbox` (c
 | **Peek Park** — Where's Waldo with a magnifier | drop a piece and drag it over the park; centre a wanted character and hold |
 | **Fizzwick's Lab** — mad-scientist discovery | drop `1` (water) next to `2` (fire), scroll over one to pour → steam |
 
+## Make a new game
+
+- **Kids design in the Studio:** https://claude.ai/artifact/4CYBNsKnZ5kMYu29mcfqKm (see `docs/STUDIO.md`).
+- **The creation loop builds it:** ask Claude Code to "run the create-game loop" (`.claude/skills/create-game`).
+  Nine agents in `.claude/agents/`: ① game-designer ② creativity-amp ③ piece-designer (STL files)
+  ④ ui-designer ⑤ game-coder ⑥ code-reviewer ⑦ unit-tester ⑧ e2e-tester ⑨ playtest-coach, with gates between
+  them. Each game's work lives in `games/<id>/`.
+- Checks: `npm run check` (types + unit tests + build) · `python3 scripts/e2e.py` (play every game in the
+  simulator) · `npm run pieces` (generate printable STLs into `pieces/out/`).
+
 ## Run it on the Board
 
 1. Download a **Piece Set Model** from the [developer portal](https://dev.board.fun) and save it as `public/model.tflite` (never committed).
@@ -52,7 +62,11 @@ src/engine/verbs/    the verb library (beam, find, loupe, hunt, mix, …) — 11
 src/engine/archetypes.ts   19 game archetypes: loop, Board hook, fun targets, littlest role, skeleton
 src/recipes/         games built from verbs
 src/games/           hand-written games (sandbox)
-scripts/playtest.py  scripted headless playtest of every game (the start of the Studio check loop)
+scripts/e2e.py       scenario playtests (e2e/*.json) in headless Chrome
+pieces/              parametric 3D-printable pieces (JSCAD) + measurements.json
+studio/index.html    the kids' design app (published artifact)
+.claude/agents/      the nine creation-loop agents · .claude/skills/create-game: the orchestrator
+games/               one workspace per game in the loop (games/_template)
 docs/GAME_IDEAS.md   38 ideas ranked by fun × Board fit × doability (from docs/ideas.json)
 docs/DESIGN_CODEX.md taste + fun rules every game is reviewed against
 docs/research/FUN_RESEARCH.md   what makes games fun — sources and findings
@@ -60,4 +74,4 @@ docs/PIECES_AND_PRINTING.md     custom pieces & 3D-printed shells
 docs/research/PIECES_AND_CONTROLS.md   research: existing pieces, SDK limits, custom piece catalog, test plan
 ```
 
-Add a game: write a recipe in `src/recipes/` (or a hand-written `Game` in `src/games/`) and register it in `GAMES` in `src/main.ts`. Check it with `python3 scripts/playtest.py`.
+Add a game: write a recipe in `src/recipes/` (or a hand-written `Game` in `src/games/`) and register it in `GAMES` in `src/main.ts`. Check it with `npm run check` and `python3 scripts/e2e.py`.

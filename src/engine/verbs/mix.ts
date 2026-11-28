@@ -93,6 +93,7 @@ export function mix(world: World, u: VerbUse): VerbInstance {
     const sf = get(from);
     const st = get(to);
     const result = react(sf.content, st.content);
+    world.log(result ? "reaction" : "fizzle", { a: sf.content, b: st.content, result: result ?? null });
     if (!result) {
       world.fx.burst(to.x, to.y, "#9aa0a6", 14, 200);
       world.fx.mote(to.x, to.y, "#fff", "💨");

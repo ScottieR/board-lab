@@ -1,0 +1,15 @@
+{
+  "_note": "PLACEHOLDERS until we measure the real pieces with calipers (see docs/research/PIECES_AND_CONTROLS.md test plan). Everything printable is generated from these numbers, so updating them re-fits every piece.",
+  "units": "mm",
+  "measured": false,
+  "bases": {
+    "board-base": { "diameter": 32.0, "height": 6.0, "note": "Board Bases (25mm-mini bases). Guess — measure!" },
+    "arcade": { "diameter": 38.0, "height": 9.0, "note": "Board Arcade pieces. Guess — measure!" }
+  },
+  "fit": {
+    "clearance": 0.25,
+    "wall": 2.0,
+    "copperChannelWidth": 6.5,
+    "feltRimDepth": 1.2
+  }
+}

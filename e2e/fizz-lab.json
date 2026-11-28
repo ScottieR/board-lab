@@ -1,0 +1,22 @@
+{
+  "game": "fizz-lab",
+  "story": "Two kids pour water into fire to make steam, then add air to the steam to make a cloud. A lone beaker that's twisted with nobody nearby does nothing.",
+  "steps": [
+    { "goto": "#fizz-lab" },
+    { "drop": 1, "at": [800, 520] },
+    { "drop": 2, "at": [1020, 560] },
+    { "drop": 8, "at": [1500, 300] },
+    { "rotate": [1500, 300], "steps": 7 },
+    { "expect": "window.__world.teamScore", "equals": 0, "why": "twisting a beaker with no neighbour must not react" },
+    { "rotate": [800, 520], "steps": 7 },
+    { "wait": 400 },
+    { "expect": "window.__world.teamScore", "atLeast": 1, "why": "water poured into fire makes steam" },
+    { "screenshot": "steam" },
+    { "wait": 2500 },
+    { "drop": 4, "at": [1240, 600] },
+    { "rotate": [1240, 600], "steps": 7 },
+    { "wait": 400 },
+    { "expect": "window.__world.teamScore", "atLeast": 2, "why": "air poured into steam makes a cloud" },
+    { "screenshot": "cloud" }
+  ]
+}
