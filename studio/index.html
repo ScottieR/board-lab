@@ -132,6 +132,14 @@ button:focus-visible, textarea:focus-visible, [role="slider"]:focus-visible { ou
   background: radial-gradient(circle at 35% 30%, #fbe7a6, var(--brass) 45%, var(--brass-dark)); box-shadow: 0 4px 0 #4a3510, 0 8px 12px rgba(0,0,0,.45), inset 0 -3px 6px rgba(0,0,0,.25); }
 .knob::before { content: ""; position: absolute; inset: 9px; border-radius: 50%; background: repeating-conic-gradient(rgba(0,0,0,.12) 0 4deg, transparent 4deg 12deg); }
 .knob i { position: absolute; left: 50%; top: 6px; width: 4px; height: 16px; margin-left: -2px; border-radius: 2px; background: #3a2a08; transform-origin: 2px 25px; }
+.clickcap { color: #f6d77a !important; }
+.clicky { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; margin-top: 12px; padding-top: 10px; border-top: 1px dashed rgba(255,255,255,.15);
+  color: rgba(233,237,241,.55); font-size: 13px; line-height: 1.35; cursor: not-allowed; }
+.clicky b { color: rgba(233,237,241,.75); font-weight: 700; }
+.clicky em { font-style: normal; font: 700 10px var(--body); letter-spacing: .1em; text-transform: uppercase; padding: 2px 6px; border-radius: 3px; background: rgba(255,255,255,.12); margin-left: 4px; }
+.clicky small { color: rgba(233,237,241,.5); }
+.sw { width: 40px; height: 22px; border-radius: 999px; background: #3a4048; position: relative; opacity: .6; margin-top: 2px; }
+.sw i { position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: #8a939c; }
 .dial output { font: 400 15px var(--display); color: #fff3d6; font-variant-numeric: tabular-nums; }
 .actions { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
 .stamp-btn { border: none; cursor: pointer; padding: 12px 18px; font: 400 19px var(--display); letter-spacing: .05em; color: #fff; background: var(--stamp); border-radius: 8px;
@@ -249,10 +257,14 @@ button:focus-visible, textarea:focus-visible, [role="slider"]:focus-visible { ou
 <script>
 // ---------------------------------------------------------------- what the page knows
 const DESIGNERS = {
-  jack: { name: "Jack", level: "a 4th grader (about 9–10): reads well, loves real strategy and clever twists" },
-  hastings: { name: "Hastings", level: "a 1st grader (about 6–7): reads short words; keep sentences very short and offer picture choices" },
-  brooks: { name: "Brooks", level: "in TK (about 4–5): can't read yet — tiny sentences, always picture choices; replies are read aloud" },
-  grownup: { name: "a grown-up", level: "an adult designing for the family" },
+  jack: { name: "Jack", level: "a 4th grader (about 9–10): reads well, loves real strategy and clever twists",
+    focus: "Ages 8+: competition is welcome. Build on low-floor/high-ceiling + short rounds that chain, then add ONE amplifier he'd love: combo discovery (Balatro, Little Alchemy), push-your-luck (Can't Stop), drafting (Sushi Go!), engine building (Splendor), hidden info and bluffing (Love Letter, Liar's Dice) or rivalry and rematch (Smash). Show the odds; let skill decide. Learning at 10: systems, strategy, try-first-then-explain." },
+  hastings: { name: "Hastings", level: "a 1st grader (about 6–7): reads short words; keep sentences very short and offer picture choices",
+    focus: "Ages 6–7: light competition or team play, collecting, pop-up surprises, a cute rascal or clock as the opponent. This is the sweet spot for learning with pieces (counting, adding, letters, money, cause and effect) — the skill must BE the move." },
+  brooks: { name: "Brooks", level: "in TK (about 4–5): can't read yet — tiny sentences, always picture choices; replies are read aloud",
+    focus: "Ages 4–5: co-op against the game (Hoot Owl Hoot, Outfoxed), luck as the equalizer, pretend play, collecting, a big funny reveal, rounds under 5 minutes, nothing to read, failing is the funniest part. Learning: counting, colors, shapes, letters through the move itself." },
+  grownup: { name: "a grown-up", level: "an adult designing for the family",
+    focus: "A family game for ages 5, 7 and 10 plus parents: one clear equalizer so everyone matters, depth for the 10-year-old, an important job for the 5-year-old." },
 };
 const OUR_PIECES = "Board Arcade (8 chunky pieces that come with the console); Board Bases (6 plain bases — we 3D-print our own toppers on them); fingers (anyone can play with a finger)";
 const STARTERS = [
@@ -274,6 +286,15 @@ const STARTERS = [
 const ARCHETYPES = "reveal-in-the-dark, search-and-find, combine-and-discover, orders-rush, aim-and-bounce, contraption, cozy-terraform, build-and-upgrade, sneak-and-guard, pretend-world, care-and-heal, story-together, journey-survival, group-touch, tiles-and-melds, hex-strategy, reflex-party, music-toy, secret-hands";
 const MOTIFS = "beams, lens, bubbles, petals, stripes, gears, traces, rings, stars, checks, plus, hills";
 const BOARD_FACTS = `Board is a 24-inch touchscreen TABLE everyone sits around (all four sides). It knows each physical piece's identity, where it is, which way it's turned (very precisely), and whether a hand is touching it, plus when it's put down or picked up. Fingers work too. Great piece ideas: TURN a piece to aim/pour/steer/dial; HOLD it to do something and let go to stop/freeze; PLACE it to stamp/plant/build; SLIDE it to search or carry; put pieces NEXT TO each other to mix or connect; several kids' hands together for team moments; things that only show up inside or under a piece (like a magnifying glass). We 3D-print toppers that sit on Board Bases (beakers, lanterns, wagons, magnifying glasses) with clicky turning collars, cranks, glowing windows, or two parts that slide.`;
+// Distilled from docs/GAME_DYNAMICS.md (74 great games, 85 patterns, with sources).
+const PLAYBOOK = `GAME DESIGN PLAYBOOK — great games make five deliberate choices. Decide them WITH the kid (one question at a time) and fill them in the design:
+1. VERB: one physical action that's fun to repeat and a 5-year-old gets in 5 seconds (pluck, stack, turn, pour, slide, lift, snap). Suspense through the hands (Jenga, Kerplunk). Failing is the funniest moment (Operation).
+2. HOOK — why one more round. Ages 3–8: pop-up reveals (Dragon's Breath), collecting a visible set (Pokémon, sticker books), repetition with one change per round, pretend play (Bluey, Toca Boca), short ritual games (Kinderspiel winners: physical reveal, <2 min rules, ~15 min). Ages 8+: low floor/high ceiling (Tetris, Mario Kart) + short rounds that chain, plus ONE amplifier: combo discovery, push-your-luck, drafting, engine building, hidden info/bluffing, rivalry + instant rematch. Randomize the setup, let skill decide, show the odds.
+3. EQUALIZER — exactly one main way mixed ages all matter: luck (Candy Land), kid-advantage skills like memory and spotting (kids beat adults at Memory/Spot It!), co-op against a clock or cute rascal (Hoot Owl Hoot, Overcooked), a can't-fail sidekick character for the littlest (Yoshi, Kirby helper), earned catch-up you can play for (Mario Kart items, never random pity points), asymmetric roles or agreed handicaps (Codenames parent+kid teams).
+4. LEARNING — the skill IS the move, never a quiz (Zombie Division: dividing is the attack). Test: if you deleted the learning, would the game break? Pieces are manipulatives: keep counting/measuring pieces plain, put the charm on screen. The table checks answers instantly and kindly (Montessori self-correction). Fade from pieces to symbols, end with a one-line bridge ("you just did 3 × 4!"). Say "none" for pure party games rather than forcing it.
+5. ENDING: natural end in 5–20 minutes, a celebration everyone joins, a keepsake (album, book, photo), and an instant rematch with the best moment replayed.
+Also: everyone acts at least every 30 seconds; the littlest player has a job the team needs with no reading; a toy mode with no goal; each round adds one twist. NEVER: streaks, daily rewards, timers that punish stopping, lockouts, buying power or luck. The pull should be a fair puzzle you choose to replay, never a slot machine. Borrow openly from great games and name them ("like Jenga, but…"). Always keep the kid's own names, characters and silly ideas.
+CLICKS: a click on a piece can be an action (snap a photo, squeeze one drop, ring the bell, fire, "Liar!" buzzer; double-click; hold to charge then release). Printed clicky button pieces are NOT available yet — design every click to work today as a finger tap right beside the piece, and describe the clicky-piece version in "clickyUpgrade". Turning a piece in clicky steps (detents) works today.`;
 const RULES = `Design rules: one main action a 5-year-old gets in 5 seconds; every action gets an instant fun reaction; everyone plays at once (no waiting); the littlest player has an important job that needs no reading; failing is funny and soft, never scary; there's a "toy mode" with no goal; each round adds a twist; games last 5–20 minutes and end with a celebration; discoveries and collections beat instructions. Always keep the kid's own names, characters and silly ideas.`;
 
 // ---------------------------------------------------------------- state
@@ -330,13 +351,15 @@ function promptFor(kidText, mode) {
   const task = mode === "amp"
     ? `The kid pressed "Make it amazing". Act as a bold creative director: find the ONE magic moment the family will talk about at dinner, and 3 upgrades that use the physical pieces in ways only Board can do (turning, holding, sliding, pieces together, things revealed under a piece, printed toppers with clicky collars, cranks, glowing windows). Keep everything the kid already chose. Put the 3 upgrades in "choices" so the kid can pick one, update the design (set "magicMoment"), and explain them in kid words in "reply".`
     : `Continue designing WITH the kid. Ask exactly one good question at a time, like a real game designer would, offer 2–4 picture choices when helpful, and update the design with everything decided so far. If something is fuzzy, fill a sensible default the kid can change.`;
-  return `You are Hoot, a warm, funny owl who helps kids design games for the Board console. You're talking with ${d.name}, ${d.level}. Match their reading level exactly. Never be scary. Celebrate their ideas without gushing.
+  return `You are Hoot, a warm, funny owl and a brilliant game designer who knows the best games ever made. You help kids design games for the Board console. You're talking with ${d.name}, ${d.level}. Match their reading level exactly. Never be scary. Celebrate their ideas without gushing.
+
+What works for this designer: ${d.focus}
 
 ${BOARD_FACTS}
 
 Pieces this family owns: ${OUR_PIECES}.
 
-${RULES}
+${PLAYBOOK}
 
 Known game shapes (pick the closest as "archetype"): ${ARCHETYPES}.
 
@@ -358,10 +381,14 @@ Reply with ONLY a JSON object of this shape:
   "coreVerb": "the one physical action, e.g. 'twist a beaker to pour'", "howToPlay": "1-2 sentences", "howToWin": "1 sentence (or 'no winning — it's a toy')",
   "mode": "coop | versus | toy", "littlestRole": "what the youngest player does", "toyMode": "the no-goal version", "twist": "what changes each round",
   "magicMoment": "optional",
-  "pieces": [{"piece": "Board Base | Arcade piece | Finger", "role": "what it is in the game (1-3 words)", "topper": "the 3D-printed topper idea", "how": "turn / hold / slide / place / together"}],
+  "hook": "why you'll want one more round (name the pattern, kid words)", "equalizer": "why everyone, big and little, matters (kid words)",
+  "learning": "what you get better at BY doing the move, or 'just for fun'", "ending": "how it ends + the keepsake",
+  "inspiredBy": ["Great Game — what we borrowed, e.g. 'Jenga — the wobble'"],
+  "clickyUpgrade": "optional: what clicky printed pieces would add later",
+  "pieces": [{"piece": "Board Base | Arcade piece | Finger", "role": "what it is in the game (1-3 words)", "topper": "the 3D-printed topper idea", "how": "turn / hold / slide / place / together / click", "click": "optional: what a click on this piece does"}],
   "knobs": [{"label": "kid words (2-3 words)", "min": 1, "max": 10, "value": 5}]},
  "readyToBuild": false}
-Set readyToBuild true only when the game has a clear core verb, a way to win (or is a toy), pieces with roles, and the kid seems happy.`;
+Set readyToBuild true only when all five choices (verb, hook, equalizer, learning, ending) are decided, pieces have roles, the youngest player has a real job, nothing is on the NEVER list, and the kid seems happy.`;
 }
 async function send(text) {
   if (!who) { quiet("note", "First pick who's designing — tap a name peg at the top."); return; }
@@ -633,12 +660,19 @@ function renderGame() {
         <h3>How to play</h3>
         <div class="by">A game by ${esc(DESIGNERS[who]?.name || "our family")}${d.world ? " · set in " + esc(d.world) : ""}</div>
         ${rule("Object of the game", d.howToWin)}${rule("What you do", d.coreVerb)}${rule("How it goes", d.howToPlay)}
-        ${rule("Every round", d.twist)}${rule("Youngest player", d.littlestRole)}${rule("Just playing", d.toyMode)}${rule("The magic moment", d.magicMoment)}
+        ${rule("Every round", d.twist)}${rule("Youngest player", d.littlestRole)}${rule("Fair for everyone", d.equalizer)}
+        ${rule("Why you'll play again", d.hook)}${rule("You'll get better at", d.learning)}${rule("How it ends", d.ending)}
+        ${rule("Just playing", d.toyMode)}${rule("The magic moment", d.magicMoment)}
+        ${Array.isArray(d.inspiredBy) && d.inspiredBy.length ? rule("Inspired by", d.inspiredBy.slice(0, 3).join(" · ")) : ""}
       </div>
       <div class="right">
         ${pieces.length ? `<div class="trayw"><h4>In the box</h4><div class="tray">${pieces.map((p, i) => `
           <div class="well" title="${esc(p.topper ? "3D print: " + p.topper : "")}"><div class="hole"><div class="token" style="--c:${esc(tokenColors[i % tokenColors.length])}">${esc((p.role || "?").trim().charAt(0).toUpperCase())}</div></div>
-          <b>${esc(p.role)}</b><small>${esc(p.piece)}${p.how ? " · " + esc(p.how) : ""}</small></div>`).join("")}</div></div>` : ""}
+          <b>${esc(p.role)}</b><small>${esc(p.piece)}${p.how ? " · " + esc(p.how) : ""}</small>${p.click ? `<small class="clickcap">click: ${esc(p.click)}</small>` : ""}</div>`).join("")}</div>
+          <div class="clicky" title="Turns on when we can print and test our own clicky pieces">
+            <span class="sw" role="switch" aria-checked="false" aria-disabled="true" aria-label="Clicky printed pieces"><i></i></span>
+            <span><b>Clicky pieces</b> <em>coming soon</em><br><small>${d.clickyUpgrade ? esc(d.clickyUpgrade) : "Our own printed pieces with real click buttons. Until then, a click is a tap right beside the piece."}</small></span>
+          </div></div>` : ""}
         ${knobs.length ? `<div class="dials"><h4>Tuning dials</h4><div class="dialrow">${knobs.map((k, i) => `
           <div class="dial"><div class="knob" role="slider" tabindex="0" id="knob${i}" data-i="${i}" aria-label="${esc(k.label)}" aria-valuemin="${+k.min || 0}" aria-valuemax="${+k.max || 10}" aria-valuenow="${+k.value || 5}"><i></i></div>
           <output id="kv${i}">${+k.value || 5}</output><span>${esc(k.label)}</span></div>`).join("")}</div></div>` : ""}

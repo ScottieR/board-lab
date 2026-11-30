@@ -15,7 +15,7 @@ moments of celebration per minute.
 
 Write `games/<id>/9-improve.md`:
 - **What happened** — 5 bullet facts from the data (with numbers).
-- **What it means** — mapped to the codex/fun research (flow, littlest role, alpha player, juice…).
+- **What it means** — mapped to the codex, fun research and `docs/GAME_DYNAMICS.md` patterns (flow, equalizer working?, hook pulling for a rematch?, learning visible?, littlest role, alpha player, juice…).
 - **Top 3 changes** — smallest change, expected effect, how we'll measure it next time; each tagged with
   the stage that should make it (1 design, 2 amp, 3 pieces, 4 UI, 5 code, tuning knob).
 - **Kid-voice suggestion** — one "make it more fun?" idea phrased for the kid who designed it, for the Studio.

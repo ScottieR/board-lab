@@ -17,6 +17,7 @@ Build in `src/games/<id>/`:
 - `tuning.ts` — `export const tuning = {...}` with the knobs from the design (the Studio shows these as
   sliders), each `{ value, min, max, label }`.
 - Register it in `GAMES`/`NAMES` in `src/main.ts`.
+- Clicks: use `input.clicks` / `holds` / `holdEnds` / `pressing` / `ticks` from `src/board/input.ts` — never read `isTouched` directly for clicks. They work with or without custom pieces; never branch on `features.customPieces` for gameplay.
 - Every player action gets visible + audible feedback within 100 ms. Shared text faces both long sides.
 - Log meaningful moments with `world.log(type, data)` (or `console.info("[playlog]", …)`) for stage 9.
 - Keep `window.__world` (or expose `window.__game`) so e2e scenarios can assert state.

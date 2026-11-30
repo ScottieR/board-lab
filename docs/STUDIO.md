@@ -7,6 +7,11 @@ from the page's Share menu). Source: `studio/index.html` — republish with the 
 - Chat with **Hoot** (Claude, via the page's `sample` capability). Hoot asks one question at a time and fills
   the live game card: name, pitch, core verb, how to play/win, littlest player's role, toy mode, round twist,
   pieces with 3D-print topper ideas, tuning knobs, and a mini preview of the Board table.
+- Hoot works through the five choices from `docs/GAME_DYNAMICS.md` (verb, hook, equalizer, learning, ending), adapted
+  to each kid (competitive amplifiers for Jack, learning-through-play for Hastings, co-op and pretend for Brooks), and
+  names the great games it borrows from. These show on the box's rules leaflet.
+- **Clicky pieces** toggle on the box: greyed out (coming soon). Hoot designs clicks that work today as a tap beside
+  the piece and notes the printed-button upgrade.
 - **✨ Make it amazing** runs a creativity-amp pass (stage 2 in miniature) on a stronger model.
 - **🔨 Build it!** sets the design's `status` to `queued` in the page database.
 - **Game shelf** lists every saved design with its status and post-playtest suggestions.

@@ -17,7 +17,9 @@ Facts you must respect (see `docs/research/PIECES_AND_CONTROLS.md`, `docs/PIECES
 - Felt only on outer rims. Print-in-place hinges need generous clearance; TPU for flexible parts.
 - Measurements live in `pieces/measurements.json` (placeholders until measured — say so).
 
-Read: `games/<id>/1-design.md`, `games/<id>/2-amp.md`, `pieces/lib/kit.mjs`, existing `pieces/*/*.mjs`.
+Read: `games/<id>/1-design.md`, `games/<id>/2-amp.md`, `docs/CLICKY_PIECES.md`, `pieces/lib/kit.mjs`, existing `pieces/*/*.mjs` (e.g. `pieces/clicky/button.mjs`, the keyboard-switch button).
+
+Clicky pieces (buttons, plungers, nib pokers) are behind `features.customPieces` and untested on hardware: design them as an optional upgrade with the plain-piece fallback documented, and mark them "needs hardware test". Detent collars need no flag.
 
 Produce:
 1. `games/<id>/3-pieces.md` — a table: piece | official piece/base | printed parts | mechanism | what the

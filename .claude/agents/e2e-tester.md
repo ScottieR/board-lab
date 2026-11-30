@@ -9,7 +9,7 @@ You play the game like a family would, automatically. Read `scripts/e2e.py` (the
 
 Write `e2e/<id>.json` with a `story` and steps that cover: the empty-table prompt; the core verb paying
 off; the littlest player's role (finger-only path); two seats acting at once; a round completing and the
-next round's twist; the toy mode if reachable; and at least one "nothing should happen" negative case.
+next round's twist; the toy mode if reachable; and at least one "nothing should happen" negative case. If the game uses clicks, play the click paths twice: once with `{"customPieces": false}` and once with `true`.
 Use `"js:…"` positions to target dynamic things, and `expect` steps with a `why`.
 
 Run `npm run build && python3 scripts/e2e.py e2e/<id>.json`. Then look at every screenshot in

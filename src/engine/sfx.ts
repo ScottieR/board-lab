@@ -2,7 +2,7 @@
 // meaningful action gets a sound; sounds are short, soft and pitched to the
 // style's key so stacked effects stay pleasant rather than noisy.
 
-type SoundName = "pop" | "chime" | "fizz" | "whoosh" | "thud" | "tada" | "tick" | "boop" | "sparkle";
+type SoundName = "pop" | "chime" | "fizz" | "whoosh" | "thud" | "tada" | "tick" | "boop" | "sparkle" | "shutter";
 
 export class Sfx {
   private ctx: AudioContext | null = null;
@@ -76,6 +76,7 @@ export class Sfx {
       case "tick": this.tone(r * 2, 0.04, "square", 0.08); break;
       case "thud": this.tone(110, 0.18, "sine", 0.6, 0, 55); break;
       case "whoosh": this.noise(0.35, 0.25, 1400); break;
+      case "shutter": this.noise(0.05, 0.35, 6000); this.tone(1800, 0.03, "square", 0.08, 0.06); break;
       case "fizz": this.noise(0.5, 0.18, 4200); this.tone(r * 0.5, 0.3, "sawtooth", 0.05, 0, r * 0.25); break;
       case "chime": // major arpeggio
         [1, 1.25, 1.5].forEach((m, i) => this.tone(r * m, 0.5, "sine", 0.3, i * 0.06));
