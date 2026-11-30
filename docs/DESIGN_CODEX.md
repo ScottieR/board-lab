@@ -7,6 +7,9 @@ Apple Design Award for Delight and Fun — made with and for our kids.**
 
 ---
 
+> Pair this with `docs/GAME_DYNAMICS.md`: the codex says *how it should feel and look*, the playbook says
+> *which proven game patterns to use* (verb, hook, equalizer, learning, ending).
+
 ## 1. Start from feelings, not mechanics
 
 1. **Name 2–3 target feelings first** (from Sensation, Fantasy, Narrative, Challenge, Fellowship, Discovery,

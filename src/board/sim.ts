@@ -3,6 +3,7 @@ import {
   BoardContactType,
   type BoardContact,
 } from "@board.fun/web-sdk";
+import { features, setCustomPieces } from "./features";
 import type { Space } from "./space";
 
 // Desktop Piece Simulator
@@ -16,6 +17,9 @@ import type { Space } from "./space";
 //   drag       move a Piece (it reports isTouched=true while held)
 //   wheel      rotate the Piece under the mouse (Shift = fine)
 //   H          toggle "hand resting on" the Piece under the mouse
+//   K (hold)   click the Piece under the mouse — as a printed button press when
+//              custom pieces are ON, or as a finger tap beside it when OFF
+//   P          turn custom (printed mechanical) pieces ON/OFF
 //   right-click / Backspace   lift the Piece under the mouse
 //   click empty space         finger touch
 //   C          clear the table
@@ -30,6 +34,7 @@ interface SimPiece {
   orientation: number;
   held: boolean; // toggled with H
   dragging: boolean;
+  pressing: boolean; // K held: printed button pressed
   isNew: boolean;
   dirty: boolean;
 }
@@ -46,7 +51,10 @@ export function startSimulator(
   let nextId = 1000;
   const pieces: SimPiece[] = [];
   const ended: BoardContact[] = [];
-  let finger: { contactId: number; x: number; y: number; isNew: boolean; dirty: boolean } | null = null;
+  type SimFinger = { contactId: number; x: number; y: number; isNew: boolean; dirty: boolean };
+  let finger: SimFinger | null = null;
+  let kFinger: SimFinger | null = null; // fallback click: a finger tapping beside the piece
+  let kPiece: SimPiece | null = null;
   let mouse = { x: BOARD_CENTER.x, y: BOARD_CENTER.y };
   let drag: { piece: SimPiece; dx: number; dy: number } | null = null;
 
@@ -67,7 +75,9 @@ export function startSimulator(
       y: p.y,
       orientation: p.orientation,
       phase,
-      isTouched: p.held || p.dragging,
+      // A printed shell insulates the hand, so with custom pieces ON only the
+      // button (K) or a resting hand (H) reaches the piece; dragging doesn't.
+      isTouched: p.held || p.pressing || (!features.customPieces && p.dragging),
     }) as BoardContact;
 
   const lift = (p: SimPiece): void => {
@@ -158,6 +168,7 @@ export function startSimulator(
         orientation: 0,
         held: false,
         dragging: false,
+        pressing: false,
         isNew: true,
         dirty: true,
       });
@@ -170,6 +181,19 @@ export function startSimulator(
     } else if (e.key === "Backspace" || e.key === "Delete") {
       const p = hit(mouse.x, mouse.y);
       if (p) lift(p);
+    } else if ((e.key === "k" || e.key === "K") && !e.repeat) {
+      const p = hit(mouse.x, mouse.y);
+      if (!p) return;
+      kPiece = p;
+      if (features.customPieces) {
+        p.pressing = true;
+        p.dirty = true;
+      } else {
+        kFinger = { contactId: nextId++, x: p.x + PIECE_RADIUS * 0.9, y: p.y, isNew: true, dirty: true };
+      }
+    } else if (e.key === "p" || e.key === "P") {
+      setCustomPieces(!features.customPieces);
+      badge.textContent = badgeText();
     } else if (e.key === "c" || e.key === "C") {
       [...pieces].forEach(lift);
     } else if (e.key === "?") {
@@ -177,11 +201,28 @@ export function startSimulator(
     }
   });
 
+  window.addEventListener("keyup", (e) => {
+    if (e.key !== "k" && e.key !== "K") return;
+    if (kPiece) { kPiece.pressing = false; kPiece.dirty = true; kPiece = null; }
+    if (kFinger) { ended.push(fingerContact(kFinger, BoardContactPhase.Ended)); kFinger = null; }
+  });
+
+  const fingerContact = (fg: SimFinger, phase: BoardContactPhase): BoardContact =>
+    ({ contactId: fg.contactId, type: BoardContactType.Finger, glyphId: 0, x: fg.x, y: fg.y, orientation: 0, phase,
+      isTouched: phase !== BoardContactPhase.Ended }) as BoardContact;
+
+  const badgeText = (): string => `Custom pieces: ${features.customPieces ? "ON — K presses the printed button" : "OFF — K taps beside the piece"}`;
+  const badge = document.createElement("div");
+  badge.className = "sim-badge";
+  badge.textContent = badgeText();
+  document.body.appendChild(badge);
+
   const help = document.createElement("div");
   help.className = "sim-help";
   help.innerHTML = `<b>Piece Simulator</b> (desktop only · <kbd>?</kbd> to hide)<br>
     <kbd>1</kbd>–<kbd>9</kbd> drop Piece with that glyph id &nbsp;·&nbsp; drag to move<br>
     wheel rotate (<kbd>Shift</kbd> fine) &nbsp;·&nbsp; <kbd>H</kbd> hand on/off<br>
+    hold <kbd>K</kbd> click the piece &nbsp;·&nbsp; <kbd>P</kbd> custom pieces on/off<br>
     right-click / <kbd>⌫</kbd> lift &nbsp;·&nbsp; click empty = finger &nbsp;·&nbsp; <kbd>C</kbd> clear`;
   document.body.appendChild(help);
 
@@ -198,6 +239,10 @@ export function startSimulator(
       frame.push(toContact(p, phase));
       p.isNew = false;
       p.dirty = false;
+    }
+    if (kFinger) {
+      frame.push(fingerContact(kFinger, kFinger.isNew ? BoardContactPhase.Began : BoardContactPhase.Stationary));
+      kFinger.isNew = false;
     }
     if (finger) {
       frame.push({
@@ -230,7 +275,7 @@ export function startSimulator(
         ctx.rotate((p.orientation * Math.PI) / 180);
         ctx.beginPath();
         ctx.arc(0, 0, PIECE_RADIUS, 0, Math.PI * 2);
-        ctx.strokeStyle = p.held || p.dragging ? "rgba(255,255,255,0.9)" : "rgba(255,255,255,0.45)";
+        ctx.strokeStyle = p.pressing ? "rgba(255,216,77,1)" : p.held || p.dragging ? "rgba(255,255,255,0.9)" : "rgba(255,255,255,0.45)";
         ctx.lineWidth = p.held || p.dragging ? 5 : 3;
         ctx.setLineDash([10, 8]);
         ctx.stroke();

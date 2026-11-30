@@ -20,6 +20,8 @@ Check:
 - **Pieces** — the code only relies on signals the piece spec says work (e.g. no isTouched through an
   unwired shell); detent snapping matches printed detents.
 - **Safety & content** — kind language, no scary failure for under-8s, no data leaving the device.
+- **Ethical line** (`docs/GAME_DYNAMICS.md` §C) — no streaks, daily rewards, punishing timers, lockouts, buyable power or paid chance. Must-fix if present.
+- **Clicks** — gameplay works with custom pieces OFF (fallback taps) and ON; no gameplay branches on the flag.
 
 Write `games/<id>/6-review.md`: **Must fix** (numbered, file:line, why, suggested fix), **Should fix**,
 **Nice**. If Must fix is empty, write "APPROVED" on the first line.

@@ -19,6 +19,8 @@ Open the URL Vite prints. The **Piece Simulator** fakes Board input in the brows
 | Hand resting on piece (`isTouched`) | `H` |
 | Lift a piece | right-click or `Backspace` |
 | Finger touch | click empty space |
+| Click the piece under the mouse | hold `K` |
+| Custom (printed clicky) pieces on/off | `P` (or `?custom-pieces=1`) |
 | Clear / hide help | `C` / `?` |
 
 Games: `#night-lights` (default) · `#peek-park` · `#fizz-lab` · `#sandbox` (contact debugger).
@@ -27,6 +29,7 @@ Games: `#night-lights` (default) · `#peek-park` · `#fizz-lab` · `#sandbox` (c
 |---|---|
 | **Night Lights** — find critters in the dark | drop pieces (`1`–`9`) and scroll to turn their beams; owls need two beams |
 | **Peek Park** — Where's Waldo with a magnifier | drop a piece and drag it over the park; centre a wanted character and hold |
+| **Night Lights: Camera** — spot, then click to snap | spot a critter with a lantern, then hold `K` on the lantern (or tap beside it) |
 | **Fizzwick's Lab** — mad-scientist discovery | drop `1` (water) next to `2` (fire), scroll over one to pour → steam |
 
 ## Make a new game
@@ -69,6 +72,8 @@ studio/index.html    the kids' design app (published artifact)
 games/               one workspace per game in the loop (games/_template)
 docs/GAME_IDEAS.md   38 ideas ranked by fun × Board fit × doability (from docs/ideas.json)
 docs/DESIGN_CODEX.md taste + fun rules every game is reviewed against
+docs/GAME_DYNAMICS.md the five choices + patterns from 74 great games (Hoot and the designer use it)
+docs/CLICKY_PIECES.md clicky printed pieces: 4 mechanisms, click events, fallback taps
 docs/research/FUN_RESEARCH.md   what makes games fun — sources and findings
 docs/PIECES_AND_PRINTING.md     custom pieces & 3D-printed shells
 docs/research/PIECES_AND_CONTROLS.md   research: existing pieces, SDK limits, custom piece catalog, test plan

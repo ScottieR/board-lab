@@ -14,6 +14,9 @@ in the page (e.g. to find a wanted character), returning [x, y].
   {"hand": [800, 520]}                       toggle a resting hand on a piece (isTouched)
   {"lift": [800, 520]}                       pick a piece up
   {"tap": [400, 300]}                        finger tap
+  {"click": [800, 520]}                      click the piece there (printed button if custom pieces are
+                                             ON, finger tap beside it if OFF); "hold": ms for a long press
+  {"customPieces": true}                     turn custom (printed mechanical) pieces ON/OFF
   {"wait": 500}                              let time pass (ms)
   {"expect": "<js expr>", "atLeast": 1}      also "equals", "truthy"; "why": "..." explains it
   {"screenshot": "name"}                     saved to playtest/<scenario>-<name>.png
@@ -38,7 +41,7 @@ OUT = os.path.join(ROOT, "playtest")
 PORT = int(os.environ.get("E2E_PORT", "4179"))
 URL = f"http://localhost:{PORT}/"
 CHROME = os.environ.get("CHROME") or ("/usr/bin/google-chrome" if os.path.exists("/usr/bin/google-chrome") else None)
-FEEDBACK_ACTIONS = {"drop", "rotate", "tap", "drag"}
+FEEDBACK_ACTIONS = {"drop", "rotate", "tap", "drag", "click"}
 
 
 async def frame_hash(pg):
@@ -93,6 +96,16 @@ async def run(pg, path):
         elif kind == "tap":
             x, y = await point(pg, st["tap"])
             await pg.mouse.click(x, y)
+        elif kind == "click":
+            x, y = await point(pg, st["click"])
+            await pg.mouse.move(x, y)
+            await pg.keyboard.down("k")
+            await pg.wait_for_timeout(st.get("hold", 90))
+            await pg.keyboard.up("k")
+        elif kind == "customPieces":
+            on = await pg.evaluate("window.__features.customPieces")
+            if bool(on) != bool(st["customPieces"]):
+                await pg.keyboard.press("p")
         elif kind == "wait":
             await pg.wait_for_timeout(st["wait"])
         elif kind == "screenshot":

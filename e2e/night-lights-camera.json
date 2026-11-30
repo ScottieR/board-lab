@@ -1,0 +1,31 @@
+{
+  "game": "night-lights-camera",
+  "story": "Camera mode, played both ways. A lantern spots a critter but nothing is found until someone clicks; clicking an empty beam gives a blurry photo; clicking with a spotted critter in the beam snaps it into the album. Works with a printed button piece (custom pieces ON) and with a finger tap beside the lantern (OFF).",
+  "steps": [
+    { "goto": "#night-lights-camera" },
+    { "customPieces": false },
+    { "drop": 2, "at": [1700, 150] },
+    { "rotate": [1700, 150], "steps": 6 },
+    { "click": [1700, 150] },
+    { "wait": 200 },
+    { "expect": "window.__world.teamScore", "equals": 0, "why": "clicking a beam with nothing spotted is just a blurry photo" },
+    { "drop": 1, "at": "js:(() => { const t = window.__world.withTag('hidden').find(t => !t.tags.has('shy')); return [Math.max(130, t.x - 220), t.y]; })()" },
+    { "wait": 1100 },
+    { "expect": "window.__world.withTag('hidden').filter(t => t.data.spotted).length", "atLeast": 1, "why": "light spots the critter (eyes shine)" },
+    { "expect": "window.__world.teamScore", "equals": 0, "why": "spotting alone doesn't find it in camera mode" },
+    { "screenshot": "spotted" },
+    { "click": "js:(() => { const c = window.__world.input.pieces.find(p => p.glyphId === 1); return [c.x, c.y]; })()" },
+    { "wait": 300 },
+    { "expect": "window.__world.teamScore", "atLeast": 1, "why": "fallback: a finger tap beside the lantern snaps the photo" },
+    { "screenshot": "snapped-tap" },
+    { "customPieces": true },
+    { "lift": "js:(() => { const c = window.__world.input.pieces.find(p => p.glyphId === 1); return [c.x, c.y]; })()" },
+    { "drop": 1, "at": "js:(() => { const t = window.__world.withTag('hidden').find(t => !t.tags.has('shy') && !t.data.found); return [Math.max(130, t.x - 220), t.y]; })()" },
+    { "wait": 1100 },
+    { "click": "js:(() => { const c = window.__world.input.pieces.find(p => p.glyphId === 1); return [c.x, c.y]; })()" },
+    { "wait": 900 },
+    { "expect": "window.__world.teamScore", "atLeast": 2, "why": "custom pieces: pressing the printed button snaps the photo" },
+    { "screenshot": "album" },
+    { "customPieces": false }
+  ]
+}

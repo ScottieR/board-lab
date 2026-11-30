@@ -1,5 +1,5 @@
 import type { BoardContact } from "@board.fun/web-sdk";
-import type { InputFrame } from "../board/input";
+import { emptyFrame, type InputFrame } from "../board/input";
 import { BOARD_H, BOARD_W } from "../board/space";
 import { styleOf, type StyleCard } from "./art/styles";
 import { Fx } from "./fx";
@@ -50,10 +50,7 @@ export interface Focus {
 
 type Handler = (payload: Record<string, unknown>) => void;
 
-const EMPTY: InputFrame = {
-  contacts: [], pieces: [], fingers: [],
-  placed: [], lifted: [], grabbed: [], released: [], taps: [],
-};
+const EMPTY: InputFrame = emptyFrame();
 
 export class World {
   readonly recipe: GameRecipe;
