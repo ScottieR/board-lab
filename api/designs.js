@@ -1,5 +1,5 @@
 import { db, fail, gate, json } from "./_lib.js";
-// The family's notebooks and shelf: one row per idea.
+// The family's notebooks and shelf: one row per idea. Saves merge into the row so fields the workshop wrote (play, stls, summary) survive.
 export async function GET(request) {
   const locked = gate(request); if (locked) return locked;
   try {
@@ -17,7 +17,7 @@ export async function PUT(request) {
     if (text.length > 900_000) return json({ error: "too_big" }, 413);
     const sql = await db();
     await sql`insert into board_designs (id, data, updated_at) values (${id}, ${sql.json(data)}, now())
-              on conflict (id) do update set data = excluded.data, updated_at = now()`;
+              on conflict (id) do update set data = board_designs.data || excluded.data, updated_at = now()`;
     return json({ ok: true });
   } catch (e) { return fail(e); }
 }
