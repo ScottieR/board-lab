@@ -8,11 +8,11 @@ import type { VerbInstance } from "../../engine/types";
 import type { World } from "../../engine/world";
 import {
   BEDS, BED_BY_ID, BED_R, DISH, FAMILIES, H, POTIONS, ROLE_OF_GLYPH, SEEDS, SPECIES, SPOUT, W,
-  likesBed, motifNote, releaseZone, seedPlaces, thirstOf, tonightsGuests,
+  likesBed, motifNote, releaseZone, seedPlaces, thirstOf, tonightsGuests, underPanel,
   type BedId, type PotionId, type RoleId, type SeedId,
 } from "./data";
 import {
-  addPotion, addWater, canMove, clearance, clockRuns, dotArc, dotPositions, guestLeaves, hushHold, hushStep, isMoving, isSulking, lightAt, nearestBed, newBeds,
+  addPotion, addWater, anotherNightTap, canMove, hopOutSpot, lanternGone, lanternStillThere, restStep, tapMayWelcome, clearance, clockRuns, dotArc, dotPositions, guestLeaves, hushHold, hushStep, isMoving, isSulking, lightAt, nearestBed, newBeds,
   paceOf, phaseAt, plant, pourTick, rareCandidate, roundOf, seatRare, sipPotion, sipWater, tickBed, trackStill, transplant, uproot, wishFor,
   type Bed, type Guest, type Pace, type Phase, type Pour, type Rules, type Still, type Wish,
 } from "./logic";
@@ -110,7 +110,14 @@ export interface GardenState {
   pieces: Map<number, PieceState>;
   drops: Drop[];
   welcomes: Map<BedId, Welcome>;
-  lantern: { carrying: Guest | null; restT: number; gotAt: number };
+  /**
+   * The lantern's jar. `seenAt` / `x` / `y`: when and where it was last on the table (it may flicker out of
+   * tracking, or walk off). `gotX` / `gotY` / `armed`: where the creature hopped in, and whether the lantern has
+   * been driven anywhere since (resting only releases after that).
+   */
+  lantern: { carrying: Guest | null; restT: number; gotAt: number; seenAt: number; x: number; y: number; gotX: number; gotY: number; armed: boolean };
+  /** A tap that the lantern must answer instead: the bloom glows toward the lantern for a moment. */
+  nudge: { bed: BedId; at: number } | null;
   loose: Loose[];
   arrivals: Arrival[];
   drags: Map<number, Drag>;
@@ -134,6 +141,8 @@ export interface GardenState {
   time: number;
 }
 
+const newJar = (): GardenState["lantern"] => ({ carrying: null, restT: 0, gotAt: 0, seenAt: -Infinity, x: 0, y: 0, gotX: 0, gotY: 0, armed: false });
+
 const SAVE_KEY = "boardlab.fairy-garden.v1";
 const LANTERN_REACH = 260;
 const TAP_REACH = 190;
@@ -143,7 +152,7 @@ function loadSave(): { collection: string[]; night: number } {
     const raw = localStorage.getItem(SAVE_KEY);
     if (raw) {
       const v = JSON.parse(raw) as { collection?: unknown; night?: unknown };
-      return { collection: Array.isArray(v.collection) ? v.collection.filter((x): x is string => typeof x === "string" && x in SPECIES) : [], night: typeof v.night === "number" && v.night >= 1 ? Math.floor(v.night) : 1 };
+      return { collection: Array.isArray(v.collection) ? v.collection.filter((x): x is string => typeof x === "string" && Object.hasOwn(SPECIES, x)) : [], night: typeof v.night === "number" && v.night >= 1 ? Math.floor(v.night) : 1 };
     }
   } catch {
     /* no saved book: start a fresh one */
@@ -173,7 +182,8 @@ export function garden(world: World): Garden {
     pieces: new Map(),
     drops: [],
     welcomes: new Map(),
-    lantern: { carrying: null, restT: 0, gotAt: 0 },
+    lantern: newJar(),
+    nudge: null,
     loose: [],
     arrivals: [],
     drags: new Map(),
@@ -198,9 +208,11 @@ export function garden(world: World): Garden {
   const bedOf = (id: BedId): Bed => st.beds.find((b) => b.id === id)!;
   const fxOf = (id: string): BedFx => (st.bedFx[id] ??= { grewAt: -9, rustleAt: -9, splashAt: -9, swirlAt: -9, sulkAt: -9, hadGuest: false, dotAngle: NaN, dotShown: NaN });
 
+  /** The night to come back to: once tonight's parade has begun, that is the next one. */
+  let savedNight = saved.night;
   const save = (): void => {
     try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify({ collection: [...st.collection], night: st.night }));
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ collection: [...st.collection], night: Math.max(st.night, savedNight) }));
     } catch {
       /* the book just isn't kept this time */
     }
@@ -228,7 +240,8 @@ export function garden(world: World): Garden {
     st.pace = "even";
     st.drops = [];
     st.welcomes.clear();
-    st.lantern = { carrying: null, restT: 0, gotAt: 0 };
+    st.lantern = { ...newJar(), seenAt: st.lantern.seenAt, x: st.lantern.x, y: st.lantern.y };
+    st.nudge = null;
     st.loose = [];
     st.arrivals = [];
     st.drags.clear();
@@ -255,6 +268,17 @@ export function garden(world: World): Garden {
     else if (seed === "glowcap") { sfx.note(3, 0.07, "sine", 0.25); sfx.note(4, 0.07, "sine", 0.2, 0.09); } // hiccup
     else sfx.note(0.375, 0.5, "triangle", 0.14, 0, 0.3); // a snore
   };
+
+  /** A piece set down, moved or turned under an open collection page folds the page: its halo and dots matter more. */
+  function foldPageOver(x: number, y: number): void {
+    for (const side of [0, 1] as const) {
+      if (st.page[side] && underPanel(x, y, side)) {
+        st.page[side] = false;
+        st.bookVersion++;
+        world.log("book-page", { side, open: false, why: "piece" });
+      }
+    }
+  }
 
   // ------------------------------------------------------------ pieces
   const wobblers: PieceState[] = [];
@@ -288,6 +312,12 @@ export function garden(world: World): Garden {
       const r = trackStill(p.still, { x: c.x, y: c.y, a: c.orientation }, now, tuning.hushDeadPx.value, tuning.hushDeadDeg.value, p.role !== "lantern");
       p.still = r.still;
       if (r.wobbled) wobblers.push(p);
+      if (p.role === "lantern") {
+        st.lantern.seenAt = now;
+        st.lantern.x = c.x;
+        st.lantern.y = c.y;
+      }
+      if (r.wobbled || p.placedAt === now) foldPageOver(c.x, c.y);
     }
     for (const p of st.pieces.values()) if (p.on && !seen.has(p.glyph)) p.on = false;
   }
@@ -392,7 +422,11 @@ export function garden(world: World): Garden {
       fx.burst(bed.x, bed.y, "#4a4455", 24, 380);
       sfx.play("thud");
       sfx.hiss(0.4, 0.2, 900);
+      // whoever was coming out is gone: any welcome under way starts over for the Kaboomlet, and the book is told
+      st.welcomes.delete(bed.id);
+      st.bookVersion++;
       world.log("oops", { species: "kaboomlet", bed: bed.id });
+      world.log("rustle", { bed: bed.id, species: "kaboomlet", shy: false, onList: false });
     } else if (r === "whiffle") {
       fx.burst(bed.x, bed.y, "#b7c94a", 14, 220);
       sfx.note(0.6, 0.4, "triangle", 0.14, 0, 0.45);
@@ -420,6 +454,7 @@ export function garden(world: World): Garden {
         if (r.fresh) p.arcFrom = t.contact.orientation - dir * 45;
         p.pour = r.pour;
         p.tickAt = now;
+        foldPageOver(t.contact.x, t.contact.y);
         if (r.action === "pour") spawnDrop(p, t.contact, r.pour);
         else sip(p, t.contact, r.pour);
       }
@@ -427,6 +462,32 @@ export function garden(world: World): Garden {
   }
 
   // ------------------------------------------------------------ fingers
+  /** Fingers that went down on a book during the parade: a quick tap there, once the band has been round, is "yes". */
+  const againTaps = new Map<number, { at: number; x: number; y: number; moved: number }>();
+  function anotherNight(): void {
+    // nobody is left behind: a creature still in the lantern or waiting on the table goes into the book first
+    const stragglers = [...st.loose.map((l) => l.guest), ...(st.lantern.carrying ? [st.lantern.carrying] : [])];
+    for (const g of stragglers) st.collection.add(g.species);
+    st.night++;
+    savedNight = st.night;
+    save();
+    world.log("another-night", { night: st.night, stragglers: stragglers.length });
+    sfx.note(2, 0.4, "sine", 0.2);
+    againTaps.clear();
+    resetNight();
+  }
+  /** A tap or click that the Welcomer must answer: never silent, but the guest stays put. */
+  function needsLantern(bed: Bed, how: string): void {
+    const f = fxOf(bed.id);
+    f.rustleAt = st.time;
+    st.nudge = { bed: bed.id, at: st.time };
+    sfx.hiss(0.25, 0.12, 2600);
+    sfx.note(1.5, 0.12, "sine", 0.12);
+    fx.ring(bed.x, bed.y, SPECIES[bed.guest!.species].color, 170);
+    world.log("needs-lantern", { bed: bed.id, species: bed.guest!.species, how });
+  }
+  const tapsWelcome = (now: number): boolean => tapMayWelcome(!!lanternPiece(), now - st.lantern.seenAt);
+
   /** When each side's collection page was opened (it folds itself away again, so it never blocks the garden for long). */
   const pageAt = [0, 0];
   const PAGE_S = 20;
@@ -434,14 +495,10 @@ export function garden(world: World): Garden {
     for (const t of world.input.taps) {
       fx.ring(t.x, t.y, glowCol, 44);
       if (st.drags.has(t.contactId)) continue;
-      // "Another night?": touch either book
-      if (st.parade && st.parade.t > 3 && releaseZone(t.x, t.y)) {
-        st.night++;
-        save();
-        world.log("another-night", { night: st.night });
-        sfx.note(2, 0.4, "sine", 0.2);
-        resetNight();
-        return;
+      // "Another night?": a tap on either book, judged when the finger lifts (see below)
+      if (st.parade && releaseZone(t.x, t.y)) {
+        againTaps.set(t.contactId, { at: now, x: t.x, y: t.y, moved: 0 });
+        continue;
       }
       // the ribbon turns the book to the whole collection and back
       const side: 0 | 1 | null = Math.abs(t.x - W / 2) < 36 ? (t.y > 905 ? 0 : t.y < H - 905 ? 1 : null) : null;
@@ -469,7 +526,8 @@ export function garden(world: World): Garden {
       // no lantern needed: a tap beside a rustling bloom welcomes its guest
       const rustling = nearestBed(t.x, t.y, st.beds.filter((b) => b.guest && !st.welcomes.has(b.id)), TAP_REACH);
       if (rustling) {
-        startWelcome(rustling, "tap");
+        if (tapsWelcome(now)) startWelcome(rustling, "tap");
+        else needsLantern(rustling, "tap");
         continue;
       }
       const grab = nearestBed(t.x, t.y, st.beds.filter(canMove), BED_R - 10);
@@ -479,9 +537,23 @@ export function garden(world: World): Garden {
     // button when custom pieces are on, a finger tap beside the piece when they are off.
     for (const c of world.input.clicks) {
       const rustling = nearestBed(c.contact.x, c.contact.y, st.beds.filter((b) => b.guest && !st.welcomes.has(b.id)), LANTERN_REACH + 40);
-      if (rustling && !st.lantern.carrying) {
+      if (!rustling) continue;
+      if (tapsWelcome(now) && !st.lantern.carrying) {
         startWelcome(rustling, "tap");
         world.log("click-welcome", { glyph: c.contact.glyphId, via: c.via, bed: rustling.id });
+      } else if (!st.nudge || st.nudge.bed !== rustling.id || now - st.nudge.at > 0.2) needsLantern(rustling, "click");
+    }
+    for (const [id, tap] of againTaps) {
+      const f = world.input.fingers.find((c) => c.contactId === id);
+      if (f) {
+        tap.moved = Math.max(tap.moved, Math.hypot(f.x - tap.x, f.y - tap.y));
+        continue;
+      }
+      againTaps.delete(id);
+      const shown = !!st.prompt && st.prompt.kind === "again" && now >= st.prompt.from;
+      if (st.parade && anotherNightTap(st.parade.t, shown, now - tap.at, tap.moved)) {
+        anotherNight();
+        return;
       }
     }
     for (const [id, d] of st.drags) {
@@ -542,7 +614,7 @@ export function garden(world: World): Garden {
       sfx.note(1.5, 0.18, "sine", 0.22, 0.1);
       fx.burst(to.x, to.y, "#8c5c46", 8, 150);
       world.log("transplanted", { seed, from: from.id, to: to.id, rightLight: !!seed && likesBed(seed, to.sun) });
-    } else if (inDish(d.x, d.y) || inDish(W - d.x, H - d.y)) {
+    } else if (canMove(from) && (inDish(d.x, d.y) || inDish(W - d.x, H - d.y))) {
       uproot(from);
       sfx.note(0.75, 0.12, "sine", 0.18);
       world.log("uprooted", { seed, from: from.id });
@@ -576,7 +648,9 @@ export function garden(world: World): Garden {
         st.welcomes.delete(w.bed);
         continue;
       }
-      if (w.via === "lantern" && w.stage !== "fly" && (!lantern || st.lantern.carrying || Math.hypot(lantern.x - bed.x, lantern.y - bed.y) > LANTERN_REACH + 40)) {
+      // (a lantern that flickers out of tracking for a moment is still there: vanished is still)
+      const there = lanternStillThere(!!lantern, now - st.lantern.seenAt, Math.hypot(st.lantern.x - bed.x, st.lantern.y - bed.y), LANTERN_REACH + 40);
+      if (w.via === "lantern" && w.stage !== "fly" && (!there || st.lantern.carrying)) {
         // the lantern went away: the creature tucks back in and waits
         st.welcomes.delete(w.bed);
         world.log("welcome-cancelled", { bed: bed.id, species: bed.guest.species });
@@ -631,6 +705,9 @@ export function garden(world: World): Garden {
     st.lantern.carrying = g;
     st.lantern.restT = 0;
     st.lantern.gotAt = now;
+    st.lantern.gotX = st.lantern.x;
+    st.lantern.gotY = st.lantern.y;
+    st.lantern.armed = false;
     sfx.note(2, 0.6, "sine", 0.26); // root + fifth
     sfx.note(3, 0.6, "sine", 0.22, 0.05);
     const l = lanternPiece();
@@ -660,11 +737,25 @@ export function garden(world: World): Garden {
       }
       world.log("lantern-lifted-away", { species: g.species });
     }
-    if (!l) return;
+    if (!l) {
+      // The lantern has left the table with a guest inside. After a while the guest hops back out where
+      // the lantern last stood, so someone still at the table can carry it and the night goes on.
+      if (lanternGone(true, false, now - st.lantern.seenAt)) {
+        const spot = hopOutSpot(st.lantern.x, st.lantern.y);
+        st.lantern.carrying = null;
+        st.loose.push({ guest: g, x: spot.x, y: spot.y, finger: null, born: now });
+        sfx.note(3, 0.2, "sine", 0.2);
+        fx.ring(spot.x, spot.y, SPECIES[g.species].color, 150);
+        world.log("lantern-gone", { species: g.species, x: Math.round(spot.x), y: Math.round(spot.y) });
+      }
+      return;
+    }
     const zone = releaseZone(l.x, l.y);
-    if (zone && !isMoving(l.still, now)) st.lantern.restT += dt;
-    else st.lantern.restT = 0;
-    if (zone && st.lantern.restT >= 0.5) {
+    // Resting releases only once the lantern has been driven away from where the creature hopped in.
+    const r = restStep(st.lantern, l.x, l.y, !!zone, isMoving(l.still, now), dt);
+    st.lantern.armed = r.jar.armed;
+    st.lantern.restT = r.jar.restT;
+    if (zone && r.release) {
       st.lantern.carrying = null;
       st.lantern.restT = 0;
       intoBook(g, l.x, l.y, zone, "rest");
@@ -704,6 +795,9 @@ export function garden(world: World): Garden {
     if (ph === "twilight" && tuning.lightsOut.value >= 1) st.prompt = { kind: "lights", from: st.time, until: st.time + 6 };
     if (ph === "parade") {
       st.parade = { t: 0, beat: 0 };
+      // tonight is done: a family that stops here comes back to a new guest list
+      savedNight = st.night + 1;
+      save();
       st.prompt = { kind: "again", from: st.time + 4, until: Infinity };
       world.log("parade", { marchers: st.welcomed.size + st.extras.length, onList: st.welcomed.size, full: st.welcomed.size >= tuning.guestsNeeded.value });
     }
@@ -811,8 +905,7 @@ export function garden(world: World): Garden {
       st.clock = dayS() * i + 0.01;
     },
     newNight() {
-      st.night++;
-      resetNight();
+      anotherNight();
     },
     onRound() {
       // The runtime starts round 1; later "rounds" are parts of one day, which the garden runs itself.

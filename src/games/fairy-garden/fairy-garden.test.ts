@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   ALL_SPECIES, BEDS, BED_BY_ID, BED_R, BOOK, FAMILIES, FAMILY_IDS, GLYPHS, NEIGHBOURS, OOPS_IDS, PAD, POTION_IDS, RARE_IDS, ROLE_OF_GLYPH, SEEDS, SEED_IDS, SPECIES, H, W,
-  blend, guestPlace, likesBed, motifNote, rareFor, releaseZone, seedPlaces, speciesFor, speciesId, spriteId, thirstOf, tonightsGuests,
+  blend, guestPlace, likesBed, underPanel, motifNote, rareFor, releaseZone, seedPlaces, speciesFor, speciesId, spriteId, thirstOf, tonightsGuests,
 } from "./data";
 import {
-  BRIM_S, LOCK_MOVE, LOCK_S, POUR_REACH, SIP_S, SULK_S,
+  BRIM_S, LANTERN_FLICKER_S, LANTERN_GONE_S, LANTERN_GRACE_S, LOCK_MOVE, LOCK_S, PARADE_LAP_S, POUR_REACH, REST_ARM_PX, REST_S, SIP_S, SULK_S,
+  anotherNightTap, hopOutSpot, lanternGone, lanternStillThere, restStep, tapMayWelcome, type Jar,
   addPotion, addWater, canMove, clearance, clockRuns, dotArc, dotPositions, guestLeaves, hushHold, hushStep, isMoving, isSulking, lightAt, nearestBed, newBed, newBeds,
   paceOf, phaseAt, plant, pourTick, rareCandidate, seatRare, sipPotion, sipWater, stageOf, tickBed, trackStill, transplant, wishFor,
   type Bed, type Rules, type Still,
@@ -122,13 +123,17 @@ describe("Fairy Garden layout", () => {
     expect(releaseZone(W - BOOK.x - 300, H - BOOK.y - 60)).toBe(2);
     expect(releaseZone(W / 2, H / 2)).toBe(0);
     for (const b of BEDS) expect(releaseZone(b.x, b.y)).toBe(0);
-    // Parked beside a bed (225 px out) the lantern is outside the zone on most sides. S3 and H2 sit
-    // next to a lily pad, so the side facing the pad IS the pad; every bed keeps at least 8 of 12 sides free.
-    for (const b of BEDS) {
-      let free = 0;
-      for (let a = 0; a < 360; a += 30) if (!releaseZone(b.x + 225 * Math.cos((a * Math.PI) / 180), b.y + 225 * Math.sin((a * Math.PI) / 180))) free++;
-      expect(free, b.id).toBeGreaterThanOrEqual(8);
-    }
+  });
+  it("some parking spots beside S3 and H2 are on a lily pad: resting there must not release by itself (see restStep)", () => {
+    expect(releaseZone(539, 909)).toBe(1); // 225 px below-right of S3
+    expect(releaseZone(1381, 171)).toBe(2); // the same on the far side, beside H2
+  });
+  it("folds the collection page for a piece under it, and only for that side", () => {
+    expect(underPanel(706, 772, 0)).toBe(true); // Can A parked below S2
+    expect(underPanel(706, 772, 1)).toBe(false);
+    expect(underPanel(W - 706, H - 772, 1)).toBe(true);
+    expect(underPanel(160, 330, 0)).toBe(false);
+    expect(underPanel(1764, 304, 0)).toBe(false);
   });
   it("puts all eight guest places on the book page", () => {
     for (let i = 0; i < 8; i++) {
@@ -485,6 +490,85 @@ describe("Fairy Garden: the Hush", () => {
     expect(hushHold(true, 1, 2, false)).toBe(2);
     expect(hushHold(true, 2, 2, false)).toBe(3);
     expect(hushHold(true, 1, 2, true)).toBe(1);
+  });
+});
+
+describe("Fairy Garden: the lantern", () => {
+  const frames = (j: Jar, x: number, y: number, seconds: number, moving = false): { jar: Jar; released: boolean } => {
+    let released = false;
+    for (let i = 0; i < Math.round(seconds * 60); i++) {
+      const r = restStep(j, x, y, releaseZone(x, y) !== 0, moving, 1 / 60);
+      j = r.jar;
+      released ||= r.release;
+    }
+    return { jar: j, released };
+  };
+  it("does not release a creature that hopped in while the lantern was parked inside a release zone", () => {
+    // parked 225 px below-right of S3: on the lily pad
+    const j: Jar = { gotX: 539, gotY: 909, armed: false, restT: 0 };
+    const parked = frames(j, 539, 909, 5);
+    expect(parked.released).toBe(false);
+    expect(parked.jar.restT).toBe(0);
+    // jitter and a small shuffle do not arm it either
+    expect(frames(parked.jar, 539 + REST_ARM_PX - 10, 909, 3).released).toBe(false);
+  });
+  it("releases after the lantern has been driven away and brought to a book, half a second after it settles", () => {
+    let j: Jar = { gotX: 539, gotY: 909, armed: false, restT: 0 };
+    j = frames(j, 700, 700, 0.2, true).jar; // carried off across the garden
+    expect(j.armed).toBe(true);
+    expect(frames(j, 700, 700, 2).released).toBe(false); // resting outside the zone: never
+    expect(frames(j, PAD.x, PAD.y, 2, true).released).toBe(false); // still sliding over the pad: not yet
+    expect(frames(j, PAD.x, PAD.y, REST_S - 0.1).released).toBe(false);
+    expect(frames(j, PAD.x, PAD.y, REST_S + 0.1).released).toBe(true);
+    // and it works coming back to the very pad it started on
+    expect(frames(j, 539, 909, REST_S + 0.1).released).toBe(true);
+  });
+  it("releases normally when the creature hopped in out in the garden", () => {
+    const j: Jar = { gotX: 1226, gotY: 770, armed: false, restT: 0 };
+    expect(frames(j, 1300, 940, REST_S + 0.1).released).toBe(true);
+  });
+  it("lets the guest hop back out when the lantern has left the table with it for 8 seconds", () => {
+    expect(lanternGone(true, false, LANTERN_GONE_S - 0.1)).toBe(false);
+    expect(lanternGone(true, false, LANTERN_GONE_S)).toBe(true);
+    expect(lanternGone(true, true, 60)).toBe(false); // it is on the table
+    expect(lanternGone(false, false, 60)).toBe(false); // nothing inside
+  });
+  it("puts a guest that hopped out on the table, within reach, and never straight into a book", () => {
+    for (const [x, y] of [[1226, 770], [-50, 500], [2000, 1200], [PAD.x, PAD.y], [960, 1060], [W - PAD.x, H - PAD.y], [960, 10], [5, 5]]) {
+      const s = hopOutSpot(x, y);
+      expect(releaseZone(s.x, s.y), `${x},${y}`).toBe(0);
+      expect(s.x).toBeGreaterThanOrEqual(120);
+      expect(s.x).toBeLessThanOrEqual(W - 120);
+      expect(s.y).toBeGreaterThanOrEqual(100);
+      expect(s.y).toBeLessThanOrEqual(H - 100);
+    }
+    expect(hopOutSpot(1226, 770)).toEqual({ x: 1226, y: 770 }); // already fine: it stays where the lantern was
+  });
+  it("the night does not stay frozen: once the guest is out of the lantern the clock can run again", () => {
+    const beds = newBeds();
+    expect(clockRuns(beds, true, false)).toBe(false);
+    expect(lanternGone(true, false, LANTERN_GONE_S + 1)).toBe(true);
+    expect(clockRuns(beds, false, false)).toBe(true);
+  });
+  it("nothing enters the book without the Welcomer: no tap or click welcome while the lantern is down", () => {
+    expect(tapMayWelcome(true, 0)).toBe(false);
+    expect(tapMayWelcome(false, 0.3)).toBe(false); // a tracking drop-out does not open the bypass
+    expect(tapMayWelcome(false, LANTERN_GRACE_S - 0.1)).toBe(false);
+    expect(tapMayWelcome(false, LANTERN_GRACE_S + 0.1)).toBe(true);
+    expect(tapMayWelcome(false, Infinity)).toBe(true); // no lantern in this game at all
+  });
+  it("a one-frame lantern drop-out does not cancel the welcome or restart the Hush", () => {
+    expect(lanternStillThere(true, 0, 220, 300)).toBe(true);
+    expect(lanternStillThere(false, 1 / 60, 220, 300)).toBe(true);
+    expect(lanternStillThere(false, LANTERN_FLICKER_S + 0.1, 220, 300)).toBe(false);
+    expect(lanternStillThere(true, 0, 400, 300)).toBe(false); // slid away
+  });
+  it("\"Another night?\" needs a deliberate tap once the prompt is up and the band has been round", () => {
+    expect(anotherNightTap(3.5, false, 0.1, 0)).toBe(false); // before the prompt shows
+    expect(anotherNightTap(8, true, 0.1, 0)).toBe(false); // the band is still marching
+    expect(anotherNightTap(PARADE_LAP_S + 1, true, 0.1, 0)).toBe(true);
+    expect(anotherNightTap(PARADE_LAP_S + 1, true, 5, 0)).toBe(false); // an arm resting on the book
+    expect(anotherNightTap(PARADE_LAP_S + 1, true, 0.2, 200)).toBe(false); // a hand sliding across it
   });
 });
 

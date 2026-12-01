@@ -4,7 +4,7 @@
 
 import {
   BEDS, BED_R, BOOK, DISH, FAMILIES, H, NEIGHBOURS, PAD, POND, SPECIES, W,
-  likesBed, rareFor, speciesFor, spriteId, thirstOf,
+  likesBed, rareFor, releaseZone, speciesFor, spriteId, thirstOf,
   type BedId, type BedSpot, type PotionId, type SeedId,
 } from "./data";
 
@@ -369,6 +369,70 @@ export function hushHold(shy: boolean, shyness: number, seconds: number, behind:
   const base = shyness >= 2 ? seconds * 1.5 : seconds;
   return behind ? base / 2 : base;
 }
+
+// ---------------------------------------------------------------- the lantern
+/** A lantern gone from the table this long with a creature inside lets it hop out again. */
+export const LANTERN_GONE_S = 8;
+/** A lantern seen this recently still counts as "on the table" for who may welcome (tracking can flicker). */
+export const LANTERN_GRACE_S = 2.5;
+/** A welcome survives the lantern dropping out of tracking for this long. */
+export const LANTERN_FLICKER_S = 0.5;
+/** The lantern must travel this far from where the creature hopped in before resting can release it. */
+export const REST_ARM_PX = 80;
+export const REST_S = 0.5;
+
+/** Has the lantern walked off with a guest? (Then the guest comes back to the table for a finger to carry.) */
+export const lanternGone = (carrying: boolean, onTable: boolean, absentS: number): boolean => carrying && !onTable && absentS >= LANTERN_GONE_S;
+
+/**
+ * Where a creature lands when it hops out of a lantern that left: the lantern's
+ * last place, pulled onto the table and out of the book zones (so it is not
+ * welcomed by accident and a finger can reach it).
+ */
+export function hopOutSpot(x: number, y: number): { x: number; y: number } {
+  let px = Math.max(160, Math.min(W - 160, x));
+  let py = Math.max(140, Math.min(H - 140, y));
+  for (let i = 0; i < 40 && releaseZone(px, py); i++) {
+    px += (W / 2 - px) * 0.08;
+    py += (H / 2 - py) * 0.12 + (py > H / 2 ? -6 : 6);
+  }
+  return { x: px, y: py };
+}
+
+/**
+ * Nothing enters the book without the Welcomer: while the lantern is on the
+ * table (or was a moment ago) a tap or a click does not call a guest out.
+ */
+export const tapMayWelcome = (lanternOn: boolean, sinceSeenS: number): boolean => !lanternOn && sinceSeenS > LANTERN_GRACE_S;
+
+/** Does a welcome by lantern carry on? It survives a short drop-out; it ends if the lantern is really gone or slid away. */
+export const lanternStillThere = (onTable: boolean, absentS: number, distance: number, reach: number): boolean =>
+  distance <= reach && (onTable || absentS <= LANTERN_FLICKER_S);
+
+export interface Jar {
+  /** Where the lantern stood when the creature hopped in. */
+  gotX: number;
+  gotY: number;
+  /** It has been driven somewhere since: resting in a book zone may now release. */
+  armed: boolean;
+  restT: number;
+}
+/**
+ * One frame of a carrying lantern on the table. Resting releases only after the
+ * lantern has been moved from where the creature got in: parked on a lily pad
+ * beside a bloom, the creature must not go straight into the book.
+ */
+export function restStep(j: Jar, x: number, y: number, inZone: boolean, moving: boolean, dt: number): { jar: Jar; release: boolean } {
+  const armed = j.armed || Math.hypot(x - j.gotX, y - j.gotY) >= REST_ARM_PX;
+  const restT = armed && inZone && !moving ? j.restT + dt : 0;
+  return { jar: { ...j, armed, restT }, release: restT >= REST_S };
+}
+
+/** "Another night?" takes a deliberate tap, once the band has been round: not an arm resting on the book. */
+export const PARADE_LAP_S = 16;
+export const QUICK_TAP_S = 0.6;
+export const anotherNightTap = (paradeT: number, promptShown: boolean, heldS: number, movedPx: number): boolean =>
+  promptShown && paradeT >= PARADE_LAP_S && heldS <= QUICK_TAP_S && movedPx <= 40;
 
 // ---------------------------------------------------------------- the day
 export type Phase = "morning" | "afternoon" | "twilight" | "parade";

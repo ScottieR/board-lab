@@ -215,6 +215,15 @@ export function releaseZone(x: number, y: number): 0 | 1 | 2 {
   return 0;
 }
 
+/** The collection page that unfolds above a book (near side; the far one is the 180-degree twin). */
+export const PANEL = { w: 640, h: 214, gap: 18 };
+/** Is a piece standing at (x, y) under an open collection page (its halo counts)? side 0 = near, 1 = far. */
+export function underPanel(x: number, y: number, side: 0 | 1): boolean {
+  const px = side ? W - x : x, py = side ? H - y : y;
+  const top = BOOK.y - 11 - PANEL.gap - PANEL.h;
+  return px > BOOK.x - 120 && px < BOOK.x + BOOK.w + 120 && py > top - 120 && py < BOOK.y;
+}
+
 /** Where the n-th of tonight's eight guests sits on the near-side book page. */
 export function guestPlace(i: number): { x: number; y: number } {
   const left = i < 4;

@@ -7,13 +7,13 @@ import type { World } from "../../engine/world";
 import { bead, canvas, ctxOf, glow, hexA, mix, ringGlow, stamp, tinted, type Ctx } from "./art";
 import frauncesUrl from "./assets/fraunces.woff2?inline";
 import {
-  BED_R, BOOK, DISH_SEEDS, FAMILIES, FAMILY_IDS, H, OOPS_IDS, POND, POTIONS, RARE_IDS, SEED_IDS, SPECIES, W,
+  BED_R, BOOK, DISH_SEEDS, PANEL, FAMILIES, FAMILY_IDS, H, OOPS_IDS, POND, POTIONS, RARE_IDS, SEED_IDS, SPECIES, W,
   blend, flip, guestPlace, releaseZone, speciesId, spriteId, thirstOf, type BedId, type SeedId,
 } from "./data";
 import type { Garden, GardenState, PieceState } from "./garden";
 import { dotPositions, isMoving, isSulking, lightAt, stageOf, type Bed } from "./logic";
 import {
-  C, CUP_PLACES, FONT, PANEL, againIcon, bookBase, backgroundBuilder, bubbleSprite, creatureSprite, cupFill, cupSprite, dropSprite, emptyDot, heartIcon,
+  C, CUP_PLACES, FONT, againIcon, bookBase, backgroundBuilder, bubbleSprite, creatureSprite, cupFill, cupSprite, dropSprite, emptyDot, heartIcon,
   hollowSprite, lampIcon, moonDot, panelBase, plantSprite, potionBead, pressedDot, seedSprite, shadeIcon, silhouetteSprite, sunIcon, tokenBody, tokenNose, waterBead,
 } from "./sprites";
 import { tuning } from "./tuning";
@@ -593,6 +593,26 @@ export function gardenView(world: World, garden: Garden): VerbInstance {
     g.globalAlpha = 1;
   }
 
+  /** Someone tapped a rustling bloom while the lantern is down: the bloom's light runs toward the lantern. "Bring it here!" */
+  function drawNudge(g: Ctx): void {
+    const n = st.nudge;
+    if (!n) return;
+    const age = st.time - n.at;
+    if (age > 1) return;
+    const bed = st.beds.find((b) => b.id === n.bed)!;
+    const col = bed.guest ? SPECIES[bed.guest.species].color : C.glow;
+    screen(g, col, bed.x, bed.y, 260, 0.5 * (1 - age));
+    if (st.lantern.seenAt < 0) return;
+    const b = bead(C.glow, 4.5);
+    for (let i = 0; i < 9; i++) {
+      const k = i / 9 + age * 0.9;
+      if (k > 1) continue;
+      g.globalAlpha = clamp((1 - age) * 1.4) * (0.4 + 0.6 * k);
+      g.drawImage(b, bed.x + (st.lantern.x - bed.x) * k - b.width / 2, bed.y + (st.lantern.y - bed.y) * k - b.height / 2 - Math.sin(k * Math.PI) * 24);
+    }
+    g.globalAlpha = 1;
+  }
+
   function drawWish(g: Ctx): void {
     const w = st.wish;
     if (!w) return;
@@ -845,6 +865,7 @@ export function gardenView(world: World, garden: Garden): VerbInstance {
         drawToy(g);
       } else if (layer === "over") {
         drawHush(g);
+        drawNudge(g);
         drawWish(g);
       } else {
         drawBooks(g);

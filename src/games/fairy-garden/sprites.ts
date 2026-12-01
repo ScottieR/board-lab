@@ -9,7 +9,7 @@ import {
   blob, canvas, circ, clay, ctxOf, ell, fiddle, glow, jagLeaf, mossGround, petal, pol, renderClay, rngF, rrect, scallop, smooth, softShape, f,
   type Ctx, type Lump, type RenderOpts, type Shape,
 } from "./art";
-import { BEDS, BED_R, BOOK, DISH, FAMILIES, H, PAD, POND, SEEDS, SPECIES, W, type FamilyId, type PotionId, type RoleId, type SeedId } from "./data";
+import { BEDS, BED_R, BOOK, DISH, FAMILIES, H, PAD, PANEL, POND, SEEDS, SPECIES, W, type FamilyId, type PotionId, type RoleId, type SeedId } from "./data";
 
 export const C = {
   moss: "#5f9254", moss2: "#74a65e", mossD: "#55894f", soil: "#7a4f3c", soil2: "#5e3a2c",
@@ -707,7 +707,6 @@ export function moonDot(): HTMLCanvasElement {
   return cached("moondot", () => clay([{ lvl: 1, shapes: [S(circ(0, 0, 6.5), C.orange)] }], 16));
 }
 
-export const PANEL = { w: 640, h: 214, gap: 18 };
 /** The whole collection, as a paper page that unfolds above the book when its ribbon is tapped. */
 export function panelBase(far: boolean): HTMLCanvasElement {
   return cached(`panel|${far}`, () => {
