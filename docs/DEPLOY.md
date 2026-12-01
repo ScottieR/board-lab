@@ -10,8 +10,10 @@
    at Cloudflare (DNS only, grey cloud).
 
 ## 2. Storage
-- **Postgres:** connect the shared Neon database (pooled string) as `DATABASE_URL`. Tables
-  `board_designs` and `board_ai_log` are created on first request.
+- **Postgres:** give this project its own database: Vercel → Storage → Neon → create a new one and
+  connect it to the project (that sets `DATABASE_URL`). Do not point it at the shared analytics
+  database; that one is for app events. Tables `board_designs` and `board_ai_log` are created on
+  first request.
 - **Blob:** Vercel → Storage → Blob → connect (public store). Generated art goes to `board/<designId>/…`.
 
 ## 3. Environment variables (Production)
@@ -20,7 +22,7 @@
 | `FAMILY_CODE` | the secret word the kids type once per device (not case-sensitive). Without it the API refuses everything |
 | `ANTHROPIC_API_KEY` | Hoot (`claude-haiku-4-5` for chat, `claude-sonnet-5-5` for drawings, the critic and "Make it amazing") |
 | `GEMINI_API_KEY` | Nano Banana figures from the kids' drawings (`gemini-3-pro-image-preview`) |
-| `DATABASE_URL` | from Neon (pooled) |
+| `DATABASE_URL` | set by connecting the project's own Neon database |
 | `BLOB_READ_WRITE_TOKEN` or `BLOB_STORE_ID` | set by connecting the Blob store |
 
 Optional: `HOOT_DAILY_LIMIT` (default 400 calls/day), `ART_DAILY_LIMIT` (default 40 images/day,
