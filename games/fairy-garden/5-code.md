@@ -30,7 +30,7 @@ registration in `src/main.ts`, the `clay-terrarium` style card in `src/engine/ar
 - **Water:** each 45° of a can is one drop. The first tick locks the bed nearest the piece; the lock holds until
   the piece slides 70 px or 2 s pass with no tick. Turning back within 1 s sips a drop back (it catches a drop
   in flight first). Each plant plays its own motif and the right count lands on the octave. One drop too many
-  brims for 1 s (sip it back) and then a Puddle Frog arrives, once per plant; after that extra drops are a tantrum sound.
+  brims for 1 s (sip it back) and then a Puddle Frog arrives, once per bed per night; after that extra drops are a tantrum sound.
 - **Potions:** two drops into a bloom's cup, any order: same colour twice or the blend. A third drop is a
   Kaboomlet; potion on bare soil is a Stinkweed and a Whiffle; a plant left sulking with a full drink gets Grumbold.
 - **Welcoming:** the lantern within 260 px of a rustling bloom calls the guest. Shy guests (Snoozles, anything
@@ -80,8 +80,9 @@ drop, rotate, drag and click in the scenario.
 
 1. **Potions and the Hush work from the morning.** The design holds potions for the afternoon. Gating them
    would leave three bottle holders with nothing to do for four minutes and a silent piece reads as broken.
-   The rounds still differ (light, catch-up, lights-out prompt, rares at twilight). To gate: one check in
-   `garden.ts` `land()`. Wants a designer decision.
+   **Accepted by the code review (6-review.md).** It is now a design task, not a code one: **the game-designer
+   must amend design §8** to match, and decide what the afternoon adds instead (morning and afternoon now
+   differ only by light and catch-up). If the answer is to put the gate back, it is one check in `garden.ts` `land()`.
 2. **Near-ties between two beds go to the bed that can use the pour** (a thirsty plant for a can, a bloom for a
    bottle), by up to 70 px. The frame itself parks the blue bottle 224 px from an empty bed and 230 px from the
    bloom it is meant for; nearest-only poured Moondew on bare soil. Still chosen by position, never by the nose.
@@ -124,7 +125,7 @@ conducting the parade and the lift-to-reveal ending.
 - **Wrong bed.** A can between two thirsty plants still picks the nearer one; the travelled arc and the water
   stream are the only tell. The `pour` log line records the bed for every drop.
 - **The pads sit close to S3 and H2.** A lantern parked on the pad side of those beds is inside the release
-  zone (unit test pins it at 4 of 12 directions at worst). A creature that hops in there is released at once.
+  zone. Fixed in round 2: resting there no longer releases until the lantern has been driven 80 px.
 - **Layout is dense**, as 4-ui.md warned: a bottle between two beds puts its pool on a stone rim, a can's
   spout crosses its own bed's rim, and the open collection page covers pieces parked below S2 and H1.
 - **Twilight and the parade were reached with `__fairy.skipTo`**, not by playing twelve minutes. Rares, the
@@ -141,3 +142,58 @@ conducting the parade and the lift-to-reveal ending.
 - `python3 scripts/touch_test.py`: 20 PASS, 0 FAIL ("ALL PASSED (built app)").
 - `npm run player && python3 scripts/touch_test.py --player`: 21 PASS, 0 FAIL. `player/index.html` was then
   restored: the kids' page should only change after Gate C.
+
+---
+
+# Round 2 — fixes from 6-review.md
+
+## Must fix
+
+1. **A lantern that leaves the table with a creature inside froze the night.** The garden now remembers when
+   and where the lantern was last seen. With a guest inside and the lantern gone for 8 s (`LANTERN_GONE_S`),
+   the guest hops out as a loose creature at the lantern's last place, pulled onto the table and out of the
+   book zones (`hopOutSpot`), so a finger can carry it and the clock runs again. Logged as `lantern-gone`.
+   A returning lantern set down beside it collects it again.
+   *Tests:* unit (`lanternGone`, `hopOutSpot` for eight awkward positions, the clock unfreezing) and an e2e
+   step (the lantern is lifted away with the pixie, 8.6 s later the pixie is loose and the lantern empty, the
+   lantern comes back, collects it and drives it to the pad).
+2. **Taps and clicks welcomed guests while the lantern was on the table.** Both paths now ask
+   `tapMayWelcome`: no tap or click welcome while the lantern is on the table or was seen in the last 2.5 s
+   (so a tracking drop-out does not open the bypass). The tap is still answered: the bloom rustles, rings and
+   sends a run of lights toward the lantern (`needsLantern`, `drawNudge`), logged as `needs-lantern`.
+   *Tests:* unit (`tapMayWelcome`) and an e2e step (lantern on its pad, tap beside the rustling Glowcap: no
+   loose creature, no welcome, `nudge.bed` is H1). The earlier e2e click and the touch run use the tap only
+   with no lantern down and still pass.
+3. **A creature that hopped in while the lantern stood in a release zone went straight into the book.** The
+   lantern's position is recorded when the creature hops in; resting only counts once the lantern has travelled
+   80 px from there (`restStep`, `REST_ARM_PX`). Lifting inside the zone still releases at once.
+   *Tests:* the "4 of 12 directions" unit test is gone. In its place: parked on the pad below S3 for 5 s, no
+   release; a shuffle under 80 px, no release; driven away and brought to a pad, release after 0.5 s of rest
+   (also back on the very pad it started on); a normal carry from the garden still releases.
+
+## Should fix (the small ones asked for)
+
+- **1. "Another night?"** needs a quick tap (finger up within 0.6 s, moved under 40 px) on a book, only once
+  the prompt is showing and the band has been round once (16 s). An arm resting on the book does nothing.
+  A creature still in the lantern or loose is added to the collection before the night resets. Unit test
+  (`anotherNightTap`); checked in the browser: a tap at 5 s does nothing, a tap at 17.8 s starts night 2.
+- **2. Lantern drop-out.** A welcome by lantern survives the lantern vanishing for up to 0.5 s
+  (`lanternStillThere`); the Hush count carries on, since vanished is still. Unit test.
+- **7. Night number.** The next night is saved when the parade starts, so a family that stops after the
+  parade comes back to a new guest list. Checked in the browser (saved night is 2 during night 1's parade).
+- **6. Collection page.** A piece set down, moved or turned under an open page (its rectangle grown by a halo)
+  folds that side's page at once (`underPanel`). Unit test.
+- Also done because they were one line each: **4** (`uproot` on a dish now checks `canMove`), **5** (a Kaboomlet
+  mid-welcome drops the running welcome, bumps the book and logs a `rustle`), and `loadSave` uses `Object.hasOwn`.
+
+## Not done this round
+
+- Should fix 3 (show the target bed before the first drop) and 8 (per-frame garbage), and the "Nice" items
+  apart from `Object.hasOwn`. The "Another night?" prompt still sits over a piece parked just above the book.
+
+## Checks (round 2)
+
+- `npm run check`: tsc clean; 3 test files, 96 tests passed (73 Fairy Garden); build ok.
+- `python3 scripts/e2e.py`: PASS fairy-garden, fizz-lab, night-lights-camera, night-lights, peek-park (5 of 5).
+- `python3 scripts/touch_test.py`: 20 PASS, 0 FAIL ("ALL PASSED (built app)").
+- Not re-run: the player build (it rewrites `player/index.html`).

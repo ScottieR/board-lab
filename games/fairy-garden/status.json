@@ -1,6 +1,6 @@
 {
   "stage": 6,
-  "round": 1,
+  "round": 2,
   "gates": {
     "concept": true,
     "taste": true,
@@ -16,10 +16,9 @@
     "Six beds each need parking for a can or bottle plus the lantern; the layout may be too crowded on screen",
     "Layout is dense in the middle band: a bottle parked between two beds puts its halo on a stone rim (beds may need r 112)",
     "Stage 5: nothing has run on a Board (frame rate, art build time, speech, sound levels are unverified); sound has not been listened to",
-    "Stage 5: potions and the Hush work from the morning (design holds them for the afternoon) - needs a designer decision",
     "Stage 5: near-ties between two beds go to the bed that can use the pour; a can between two thirsty plants still picks the nearer one",
-    "Stage 5: a lantern parked on the pad side of S3 or H2 is inside the release zone",
-    "Stage 5: time-lapse replay, signed keepsake page, ambient sound and per-plant tantrum animations are not built; saving is localStorage, not Board.save"
+    "Stage 5: time-lapse replay, signed keepsake page, ambient sound and per-plant tantrum animations are not built; saving is localStorage, not Board.save",
+    "Design section 8 still says potions start in the afternoon; the review accepted them from the morning, so the game-designer must amend section 8 and decide what the afternoon adds"
   ],
   "studioDesignId": null,
   "frames": [
@@ -32,7 +31,7 @@
     "games/fairy-garden/frames/b-gouache-afternoon.html",
     "games/fairy-garden/frames/c-clay-terrarium.html"
   ],
-  "waitingOn": "Stage 6: code review of src/games/fairy-garden (see 5-code.md)",
+  "waitingOn": "Stage 6: re-review of the round-2 fixes (5-code.md, Round 2)",
   "style": "c-clay-terrarium",
   "screens": [
     "games/fairy-garden/5-screens/mid-game.png"
