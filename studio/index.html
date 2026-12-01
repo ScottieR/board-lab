@@ -62,6 +62,11 @@ button:disabled { opacity: .45; cursor: default; }
 .bubble p { margin: 0; font: 600 20px/1.28 var(--f); text-wrap: pretty; }
 .bubble .note { font: 500 14px/1.35 var(--f); color: #5a6080; margin-top: 8px; }
 .bubble .you { font: 600 13px var(--f); color: #7a80a0; margin: 0 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bubble .ack { font: 600 15px/1.35 var(--f); color: #3a4070; background: #eef0f8; border-radius: 12px; padding: 8px 12px; margin-top: 10px; }
+.bubble .ack .dots { display: inline-flex; }
+.ideacard { margin-top: 12px; padding: 10px 14px 12px; border: 2px solid var(--yellow); border-radius: 16px; }
+.ideacard b { font: 800 12px var(--f); text-transform: uppercase; letter-spacing: .08em; color: #8a6a00; }
+.ideacard p { font-size: 16px; margin-top: 4px; }
 .picks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .pick { font: 800 16px var(--f); padding: 10px 16px; border-radius: 999px; background: var(--yellow); color: var(--ink); min-height: 44px; display: inline-flex; gap: 8px; align-items: center; }
 .pick + .pick { background: #eef0f8; }
@@ -255,31 +260,36 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 // ---------------------------------------------------------------- Hoot's bubble
 // Hoot says one thing at a time, in one bubble above the Board. Everything said is also kept
 // in a transcript ("Earlier") for grown-ups and for reopening an idea.
-let bub = { text: "", choices: [], onPick: null, note: "", you: "", thinking: false, idea: null }, logOpen = false;
+let bub = { text: "", choices: [], onPick: null, note: "", you: "", thinking: false, idea: null, ack: "", card: null }, logOpen = false;
 function addMsg(role, text, choices, onPick) {
   const div = document.createElement("div");
   div.className = role === "hoot" ? "say-hoot" : role === "kid" ? "say-kid" : "say-note";
   div.textContent = text;
   $("#log").appendChild(div); $("#log").scrollTop = $("#log").scrollHeight;
-  if (role === "hoot") { bub.text = text; bub.choices = choices || []; bub.onPick = onPick || null; bub.note = ""; speak(text); }
+  if (role === "hoot") { bub.text = text; bub.choices = choices || []; bub.onPick = onPick || null; bub.note = ""; bub.ack = ""; speak(text); }
   else if (role === "kid") { bub.you = text; bub.note = ""; }
   else bub.note = text;
   renderBubble();
 }
 function quiet(role, text) { const s = speakOn; speakOn = false; addMsg(role, text); speakOn = s; }
-function thinking(on) { bub.thinking = on; if (on) { bub.choices = []; bub.onPick = null; bub.idea = null; } renderBubble(); }
+function thinking(on) { bub.thinking = on; renderBubble(); }
+function logOnly(role, text) { const div = document.createElement("div"); div.className = role === "hoot" ? "say-hoot" : "say-kid"; div.textContent = text; $("#log").appendChild(div); }
 function renderBubble() {
   const el = $("#bubble");
   el.innerHTML = `${bub.you ? `<div class="you">You: ${esc(bub.you)}</div>` : ""}
-    <p>${bub.thinking ? '<span class="dots" role="img" aria-label="Hoot is thinking"><i></i><i></i><i></i></span>' : esc(bub.text)}</p>
+    ${bub.thinking && !bub.text ? '<p><span class="dots" role="img" aria-label="Hoot is thinking"><i></i><i></i><i></i></span></p>' : `<p>${esc(bub.text)}</p>`}
+    ${bub.thinking && bub.text ? '<div class="ack"><span class="dots" role="img" aria-label="Hoot is thinking"><i></i><i></i><i></i></span></div>' : bub.ack ? `<div class="ack">${esc(bub.ack)}</div>` : ""}
+    ${bub.card ? `<div class="ideacard"><b>Hoot's idea</b><p>${esc(bub.card.say)}</p><div class="picks"><button class="pick" type="button" id="card-yes">${esc(bub.card.yes)}</button><button class="pick" type="button" id="card-no">Not now</button></div></div>` : ""}
     ${bub.choices.length ? `<div class="picks">${bub.choices.map((c, i) => `<button class="pick" type="button" data-i="${i}">${c.emoji ? `<i aria-hidden="true">${esc(c.emoji)}</i>` : ""}${esc(c.label)}</button>`).join("")}</div>` : ""}
     ${bub.note ? `<div class="note">${esc(bub.note)}</div>` : ""}
-    <div class="bfoot">${bub.idea && !bub.thinking ? `<button type="button" id="idea" style="color:#171a2e;font-weight:800">Hoot has an idea</button>` : ""}<button type="button" id="speak" aria-pressed="${speakOn}">Read aloud: ${speakOn ? "on" : "off"}</button><button type="button" id="earlier" aria-expanded="${logOpen}">${logOpen ? "Hide earlier" : "Earlier"}</button></div>`;
+    <div class="bfoot">${bub.idea && !bub.card ? `<button type="button" id="idea" style="color:#171a2e;font-weight:800">Hoot has an idea</button>` : ""}<button type="button" id="speak" aria-pressed="${speakOn}">Read aloud: ${speakOn ? "on" : "off"}</button><button type="button" id="earlier" aria-expanded="${logOpen}">${logOpen ? "Hide earlier" : "Earlier"}</button></div>`;
   el.querySelectorAll(".pick").forEach((b) => (b.onclick = () => {
     if (busy) return; const c = bub.choices[+b.dataset.i], ix = +b.dataset.i, f = bub.onPick;
-    if (f) { bub.choices = []; bub.onPick = null; renderBubble(); f(c, ix); } else send(c.label);
+    if (f) { bub.choices = []; bub.onPick = null; renderBubble(); f(c, ix); } else { bub.choices = []; bub.onPick = null; send(c.label); }
   }));
-  if ($("#idea")) $("#idea").onclick = () => { if (!busy && bub.idea) bub.idea(); };
+  if ($("#idea")) $("#idea").onclick = () => { if (bub.idea) bub.idea(); };
+  if ($("#card-yes")) $("#card-yes").onclick = () => bub.card && bub.card.yesFn();
+  if ($("#card-no")) $("#card-no").onclick = () => { bub.card = null; renderBubble(); };
   $("#speak").onclick = () => { speakOn = !speakOn; if (!speakOn) try { speechSynthesis.cancel(); } catch {} renderBubble(); };
   $("#earlier").onclick = () => { logOpen = !logOpen; $("#log").hidden = !logOpen; renderBubble(); };
 }
@@ -297,7 +307,10 @@ function speak(text) {
 function promptFor(kidText, mode, image) {
   const d = DESIGNERS[who] || DESIGNERS.grownup;
   const history = turns.slice(-14).map((t) => `${t.role === "kid" ? d.name : "Hoot"}: ${t.text}`).join("\n");
-  const task = mode === "amp"
+  const told = turns.filter((t) => t.role === "kid").map((t) => t.text).slice(-24);
+  const task = mode === "note"
+    ? `The kid typed a note while your last question was still open. Fold anything useful from it into the design (and mustKeep / decided). Then decide: did the note ANSWER your last question? If yes, set "answered": true and continue as normal (one next question and 2–4 choices, about something not in decided). If it is an extra thought and your question is still open, set "answered": false, make "reply" one short sentence that shows you used their idea (no question mark), and leave "choices" empty: the app keeps the old question on screen.`
+    : mode === "amp"
     ? `The kid pressed "Make it amazing". Act as a bold creative director: find the ONE magic moment the family will talk about at dinner, and 3 upgrades that use the physical pieces in ways only Board can do (turning, holding, sliding, pieces together, things revealed under a piece, printed toppers with clicky collars, cranks, glowing windows). Keep everything the kid already chose. Put the 3 upgrades in "choices" so the kid can pick one, update the design (set "magicMoment"), and explain them in kid words in "reply".`
     : `Continue designing WITH the kid. Ask exactly one question, with exactly one question mark in the whole reply (no "A pet shop?" openers). Choose it like this: look at verb, hook, equalizer, learning and ending; find the one the kid has NOT decided and that would change the game most; ask about that in the kid's words. On a first turn that is nearly always "what do your hands do?" or "what makes it exciting?". Never ask about scenery (where it happens, what colour, which animal) and never ask something the kid already told you. Give 2–4 choices. Every choice must be a complete answer to the question as worded and must lead to a different game, not a different decoration. Test: if all the choices would produce the same howToPlay, ask a better question. The design JSON holds your best default for everything else; the choice the kid picks will overwrite one field.`;
   return `You are Hoot, a warm, funny owl and a brilliant game designer who knows the best games ever made. You help kids design games for the Board console. You're talking with ${d.name}, ${d.level}. Match their reading level exactly. For TK: at most 3 sentences, at most 7 words each, and the question is the last one. For 1st grade: at most 10 words in any sentence. For 4th grade and grown-ups: use real designer words (bluff, risk, combo, bank it) and do not repeat their idea back to them. Keep it friendly, never frightening. Celebrate their ideas without gushing, and never say "instead".
@@ -325,6 +338,9 @@ ${image ? `THE DRAWING: the attached image is ${d.name}'s drawing from sketchboo
 
 ` : ""}The kid's must-keep ideas (never drop or change these): ${JSON.stringify((design && design.mustKeep) || [])}
 
+Decisions the kid has already made (CLOSED: never ask about any of these again, in any wording, and never offer them back as choices): ${JSON.stringify((design && design.decided) || [])}
+Everything the kid has told you so far (also closed): ${JSON.stringify(told)}
+
 Current design (JSON, may be empty): ${JSON.stringify(leanDesign(design))}
 
 Conversation so far:
@@ -345,16 +361,17 @@ Reply with ONLY a JSON object of this shape:
   "learning": "what you get better at BY doing the move, or 'just for fun'", "ending": "how it ends + the keepsake",
   "inspiredBy": ["2 or 3 real published games, each as 'Game — the exact mechanic we took, and where it is in this design'. Only list a game if that mechanic is written in howToPlay, hook or equalizer above. Never 'X, but with Y'. Never Night Lights, Fizzwick's Lab or any of our own games"],
   "clickyUpgrade": "optional: what clicky printed pieces would add later",
+  "decided": ["every decision the kid has made so far, one short phrase each, in their words, e.g. 'the shop grows new rooms and wings as you play'. Add the answer to your last question every turn. Never remove"],
   "mustKeep": ["the kid's own must-keep ideas in their words (names, characters, silly twists) — add to this list, never remove"],
   "characters": [{"name": "kid's name for it", "role": "who it is in the game", "look": "art direction for the polished version, max 25 words"}],
   "actions": [{"who": "what acts", "does": "kid words", "becomes": "the game move or physics it turns into"}],
   "pieces": [{"piece": "Board Base | Arcade piece | Finger", "count": "how many of this piece are on the table, so every player has something to hold", "role": "what it is in the game (1-3 words)", "topper": "the 3D-printed topper idea (Board Bases only)", "how": "ONE of: turn / hold / slide / place / together / click", "click": "leave this key out unless a click does something"}],
   "knobs": [{"label": "kid words (2-3 words)", "min": 1, "max": 10, "value": 5}]},
  ${image ? `"sees": [{"n": 1, "what": "2-4 kid words", "kind": "character | thing | place | action", "x": 0-100, "y": 0-100, "means": "what it becomes in the game, max 12 words"}],
- ` : ""}"readyToBuild": false}
+ ` : ""}"answered": true, "readyToBuild": false}
 Set readyToBuild true only when all five choices (verb, hook, equalizer, learning, ending) are decided, pieces have roles, the youngest player has a real job, nothing is on the NEVER list, and the kid seems happy.
 Write no placeholder values: never "none", never "(kid words: …)", never a Finger entry unless fingers do a named job in howToPlay. Leave a key out instead.
-Before you answer, check your JSON and fix it: (1) every phrase from the kid's message is in mustKeep and visibly in the game; (2) coreVerb names one action and its piece is in pieces; (3) equalizer starts with one of the six pattern names and is not a copy of littlestRole; (4) every inspiredBy game is real, not ours, and its mechanic is in the design; (5) nothing moves by itself that is listed as a piece; (6) every choice answers the question; (7) hook, twist, ending and littlestRole could not be pasted into a different game unchanged. On a first reply readyToBuild is always false.`;
+Before you answer, check your JSON and fix it: (1) every phrase from the kid's message is in mustKeep and visibly in the game; (2) coreVerb names one action and its piece is in pieces; (3) equalizer starts with one of the six pattern names and is not a copy of littlestRole; (4) every inspiredBy game is real, not ours, and its mechanic is in the design; (5) nothing moves by itself that is listed as a piece; (6) every choice answers the question; (7) hook, twist, ending and littlestRole could not be pasted into a different game unchanged; (8) your question is about something not in decided or in what the kid told you, even reworded: if it is, pick a different open choice (verb, hook, equalizer, learning, ending), or say the design is ready. On a first reply readyToBuild is always false.`;
 }
 async function send(text) {
   if (!who) { quiet("note", "First tap your name at the top."); return; }
@@ -365,7 +382,8 @@ async function send(text) {
   // If the kid drew since Hoot last looked, Hoot sees the page with this message.
   const pg = design && design.pages ? curPage() : null;
   const img = canSee && pg && pg.strokes.length && !pg.read ? await pageImage(pg) : null;
-  await ask(text, "chat", img);
+  const open = bub.choices.length && bub.text ? { text: bub.text, choices: bub.choices, onPick: bub.onPick } : null;
+  await ask(text, open ? "note" : "chat", img, open);
 }
 async function lookNow() {
   if (busy) return;
@@ -389,12 +407,13 @@ function mergeDesign(patch) {
   const pages = design && design.pages, review = design && design.review, finalized = design && design.finalized;
   const keep = [...new Set([...((design && design.mustKeep) || []), ...(Array.isArray(patch.mustKeep) ? patch.mustKeep : [])].map(String))].slice(0, 12);
   const art = new Map(((design && design.characters) || []).filter((c) => c && c.art).map((c) => [c.name, c.art]));
-  design = { ...(design || {}), ...patch, mustKeep: keep };
+  const decided = [...new Set([...((design && design.decided) || []), ...(Array.isArray(patch.decided) ? patch.decided : [])].map((x) => String(x).slice(0, 90)))].slice(-30);
+  design = { ...(design || {}), ...patch, mustKeep: keep, decided };
   if (art.size && Array.isArray(design.characters)) for (const c of design.characters) if (c && art.has(c.name)) c.art = art.get(c.name);
   if (pages) design.pages = pages; if (review) design.review = review; if (finalized) design.finalized = true;
 }
 function safeRender() { if (drawingNow) pendingRender = true; else renderGame(); }
-async function ask(text, mode, image) {
+async function ask(text, mode, image, open) {
   if (!sample) { quiet("note", WEB ? "Hoot isn't connected yet. A grown-up needs to finish setting up the website." : "Hoot can only talk when this page is open in Claude."); return; }
   busy = true; setBusy(); thinking(true);
   try {
@@ -411,7 +430,10 @@ async function ask(text, mode, image) {
       }
       const reply = String(out.reply || "Ooh. Tell me more!");
       turns.push({ role: "hoot", text: reply });
-      addMsg("hoot", reply, Array.isArray(out.choices) ? out.choices.slice(0, 4) : []);
+      if (mode === "note" && open && out.answered === false) {
+        // The note was an extra thought, not an answer: keep the same question and its choices open.
+        logOnly("hoot", reply); bub.text = open.text; bub.choices = open.choices; bub.onPick = open.onPick; bub.ack = reply; renderBubble();
+      } else addMsg("hoot", reply, Array.isArray(out.choices) ? out.choices.slice(0, 4) : []);
       if (out.readyToBuild && design && !design.finalized) { design.finalized = true; sceneView = null;
         quiet("note", "This one is ready. Tap “Build it!” when you like it."); }
       safeRender(); await save(); wantArt();
@@ -419,6 +441,7 @@ async function ask(text, mode, image) {
     }
   } catch (e) {
     thinking(false);
+    if (open) { bub.text = open.text; bub.choices = open.choices; bub.onPick = open.onPick; renderBubble(); }
     quiet("note", e && e.code === "not_granted" ? "Hoot needs permission to talk. Allow Claude when it asks, then try again."
       : e && e.code === "rate_limited" ? "Hoot needs a little breather. Try again in a minute." : "Hoot got mixed up. Try saying that again.");
   } finally { busy = false; setBusy(); }
@@ -462,13 +485,13 @@ async function critique() {
     turnsSinceNudge = 0;
     // Never talk over Hoot's open question: the idea waits behind a small button in the bubble.
     bub.idea = () => { bub.idea = null;
-      turns.push({ role: "hoot", text: n.say });
-      addMsg("hoot", n.say, [{ label: String(n.yes || "Yes, do it").slice(0, 24) }, { label: "No thanks" }], (c, ix) => {
-        addMsg("kid", c.label); turns.push({ role: "kid", text: c.label });
-        if (ix === 0 && n.patch && typeof n.patch === "object") { mergeDesign(n.patch); addMsg("hoot", "Done! I added it. What next?"); turns.push({ role: "hoot", text: "Done! I added it." }); safeRender(); }
-        else addMsg("hoot", "No problem. What next?");
-        save();
-      }); };
+      turns.push({ role: "hoot", text: n.say }); logOnly("hoot", n.say);
+      bub.card = { say: n.say, yes: String(n.yes || "Yes, do it").slice(0, 24), yesFn: () => {
+        bub.card = null; logOnly("kid", "Yes: " + n.say.slice(0, 60)); turns.push({ role: "kid", text: "Yes, add that idea." });
+        if (n.patch && typeof n.patch === "object") { mergeDesign(n.patch); bub.ack = "Done! I added it."; safeRender(); }
+        renderBubble(); save();
+      } };
+      renderBubble(); };
     renderBubble();
   }
 }
@@ -782,7 +805,7 @@ function openDesign(r) {
   pageIx = 0; undoStack = [];
   designId = r.id; design = r.design || null; turns = r.turns || []; status = r.status || "drafting";
   if (r.who && DESIGNERS[r.who]) pickWho(r.who, true);
-  $("#log").innerHTML = ""; bub = { text: "", choices: [], onPick: null, note: "", you: "", thinking: false, idea: null };
+  $("#log").innerHTML = ""; bub = { text: "", choices: [], onPick: null, note: "", you: "", thinking: false, idea: null, ack: "", card: null };
   for (const t of turns.slice(-20)) quiet(t.role, t.text);
   if (!bub.text) quiet("hoot", `Here's ${design && design.title ? design.title : "your idea"}. What should we change?`);
   selectTab("game"); renderGame();
@@ -810,7 +833,7 @@ async function build() {
 function fresh(silent) {
   pageIx = 0; undoStack = []; criticSeq++;
   design = null; turns = []; designId = null; status = "drafting";
-  $("#log").innerHTML = ""; bub = { text: "", choices: [], onPick: null, note: "", you: "", thinking: false, idea: null };
+  $("#log").innerHTML = ""; bub = { text: "", choices: [], onPick: null, note: "", you: "", thinking: false, idea: null, ack: "", card: null };
   if (silent !== true) greet();
   renderGame();
 }
