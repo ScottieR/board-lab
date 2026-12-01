@@ -1,9 +1,9 @@
 {
-  "stage": 4,
-  "round": 1,
+  "stage": 6,
+  "round": 2,
   "gates": {
     "concept": true,
-    "taste": false,
+    "taste": true,
     "build": false,
     "tests": false
   },
@@ -15,7 +15,10 @@
     "All piece sizes are placeholders: no Base measured, six Bases assumed with none spare",
     "Six beds each need parking for a can or bottle plus the lantern; the layout may be too crowded on screen",
     "Layout is dense in the middle band: a bottle parked between two beds puts its halo on a stone rim (beds may need r 112)",
-    "Style frames use SVG filters that are too slow live; the picked look must be pre-rendered to sprites for the device"
+    "Stage 5: nothing has run on a Board (frame rate, art build time, speech, sound levels are unverified); sound has not been listened to",
+    "Stage 5: near-ties between two beds go to the bed that can use the pour; a can between two thirsty plants still picks the nearer one",
+    "Stage 5: time-lapse replay, signed keepsake page, ambient sound and per-plant tantrum animations are not built; saving is localStorage, not Board.save",
+    "Design section 8 still says potions start in the afternoon; the review accepted them from the morning, so the game-designer must amend section 8 and decide what the afternoon adds"
   ],
   "studioDesignId": null,
   "frames": [
@@ -28,5 +31,9 @@
     "games/fairy-garden/frames/b-gouache-afternoon.html",
     "games/fairy-garden/frames/c-clay-terrarium.html"
   ],
-  "waitingOn": "Gate S: Scottie picks a style frame (A, B or C)"
+  "waitingOn": "Stage 6: re-review of the round-2 fixes (5-code.md, Round 2)",
+  "style": "c-clay-terrarium",
+  "screens": [
+    "games/fairy-garden/5-screens/mid-game.png"
+  ]
 }

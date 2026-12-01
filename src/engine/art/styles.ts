@@ -68,6 +68,20 @@ export const STYLES: Record<string, StyleCard> = {
     artPrompt:
       "playful mad-scientist laboratory, glossy glass beakers, candy colors glowing on a deep indigo bench, soft rim light, rounded chunky shapes, no text",
   },
+  "clay-terrarium": {
+    id: "clay-terrarium",
+    name: "Clay Terrarium",
+    mood: "tactile, toy-like, glowing",
+    palette: {
+      ground: "#5f9254", ground2: "#5f7fa6", accent: "#f59a36", accent2: "#a98cf0",
+      glow: "#ffeeb0", ink: "#352c45", shadow: "rgba(16,28,28,0.42)",
+    },
+    // A round-shouldered serif on purpose (4-ui.md): it reads as a storybook.
+    font: "'Fraunces', 'Bitstream Charter', Georgia, serif",
+    rootHz: 440, // A4
+    artPrompt:
+      "top-down photograph of a handmade plasticine miniature garden, chunky rounded forms, fingerprints and soft bevels, one warm key light from the upper left, glossy river pebbles, tiny warm fairy lights, shallow depth, no text",
+  },
 };
 
 export function styleOf(id: string): StyleCard {

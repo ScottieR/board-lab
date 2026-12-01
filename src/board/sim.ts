@@ -281,6 +281,10 @@ export function startSimulator(
       if (quick && Math.abs(ptr.turned) < 3) {
         fingers.push({ contactId: nextId++, x: ptr.x, y: ptr.y, isNew: true, dirty: true, until: now + PRESS_MIN_MS });
       }
+    } else if (ptr.finger.isNew) {
+      // Down and up inside one frame: the game hasn't seen this finger yet. Let
+      // it be reported once (Began) and end on the next frame, like a real tap.
+      ptr.finger.until = now;
     } else {
       endFinger(ptr.finger);
     }
