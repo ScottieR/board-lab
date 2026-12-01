@@ -24,10 +24,12 @@ export function gate(request) {
 }
 
 // ---- Postgres (the shared database; our tables are prefixed board_) ----
+// Vercel's Neon and Postgres integrations name the pooled connection string differently.
+export const dbUrl = () => process.env.DATABASE_URL || process.env.POSTGRES_URL || process.env.DATABASE_URL_UNPOOLED || process.env.POSTGRES_PRISMA_URL || "";
 let _sql = null, _ready = null;
 export async function db() {
-  if (!process.env.DATABASE_URL) throw Object.assign(new Error("DATABASE_URL is not set"), { status: 503 });
-  _sql ??= postgres(process.env.DATABASE_URL, { max: 1, prepare: false, idle_timeout: 20 });
+  if (!dbUrl()) throw Object.assign(new Error("DATABASE_URL is not set"), { status: 503 });
+  _sql ??= postgres(dbUrl(), { max: 1, prepare: false, idle_timeout: 20 });
   _ready ??= (async () => {
     await _sql`create table if not exists board_designs (id text primary key, data jsonb not null, updated_at timestamptz not null default now())`;
     await _sql`create table if not exists board_ai_log (id bigserial primary key, at timestamptz not null default now(), kind text not null, model text, detail text)`;
