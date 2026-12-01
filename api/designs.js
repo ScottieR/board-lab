@@ -18,6 +18,10 @@ export async function PUT(request) {
     const sql = await db();
     await sql`insert into board_designs (id, data, updated_at) values (${id}, ${sql.json(data)}, now())
               on conflict (id) do update set data = board_designs.data || excluded.data, updated_at = now()`;
+    // Tell the build agent there is work, if a trigger is configured (best effort; the agent also polls).
+    if (data.status === "queued" && process.env.WORKSHOP_WEBHOOK) {
+      fetch(process.env.WORKSHOP_WEBHOOK, { method: "POST", headers: { "content-type": "application/json", ...(process.env.WORKSHOP_WEBHOOK_AUTH ? { authorization: process.env.WORKSHOP_WEBHOOK_AUTH } : {}) }, body: JSON.stringify({ text: `Studio design queued: ${id}` }) }).catch(() => {});
+    }
     return json({ ok: true });
   } catch (e) { return fail(e); }
 }

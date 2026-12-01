@@ -657,7 +657,7 @@ function boardSVG(d) {
 }
 
 // ---------------------------------------------------------------- the making table
-const statusTag = (s) => ({ drafting: "Saved as you go", queued: "Waiting in the workshop", building: "In the workshop", designed: "Designed · on the shelf", ready: "Ready to play" }[s] || s);
+const statusTag = (s) => ({ drafting: "Saved as you go", queued: "Waiting in the workshop", building: "In the workshop", designed: "Designed · on the shelf", ready: "Ready to play", stuck: "The workshop needs a grown-up" }[s] || s);
 const ICON = { eraser: '<svg viewBox="0 0 24 24"><path d="M4 16 13 7l5 5-7 7H7Z M11 19h9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg>',
   undo: '<svg viewBox="0 0 26 26"><path d="M8 5 3 10l5 5M3 10h12a7 7 0 0 1 0 14h-4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>' };
 function renderGame() {
@@ -797,6 +797,7 @@ function renderShelf() {
   if (!boxes.length) return empty("Nothing here yet. Every idea is kept in your notebook; tap “Build it!” on one and the workshop turns it into a real Board game, with pieces you can 3D-print.");
   const playable = boxes.filter((r) => r.status === "ready" && r.play);
   el.innerHTML = `<div><h3>Our shelf</h3><div class="grid">${boxes.map((r) => gcard(r.id, { title: r.title, palette: r.design?.palette }, `${r.designerName || ""} · ${r.pitch || ""}`, statusTag(r.status))).join("")}</div>
+    ${boxes.filter((r) => r.note && r.status !== "ready").map((r) => `<p class="sug">${esc(r.title)}: ${esc(r.note)}</p>`).join("")}
     ${playable.length ? `<div class="playrow">${playable.map((r) => `<a class="playlink" href="${PLAYER_URL}#${esc(r.play)}" target="_blank" rel="noopener">Play ${esc(r.title)}</a>`).join("")}</div>` : ""}
     ${boxes.some((r) => r.status !== "ready") ? `<p class="sub">Tap a box to change it. Games marked “Waiting” or “In the workshop” can't be played yet; the workshop is still building them.</p>` : ""}
     ${boxes.filter((r) => r.suggestion).map((r) => `<p class="sug">Hoot's idea for ${esc(r.title)} after playtesting: ${esc(r.suggestion)}</p>`).join("")}</div>`;
