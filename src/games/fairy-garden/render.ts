@@ -118,7 +118,7 @@ export function gardenView(world: World, garden: Garden): VerbInstance {
     if (key === litKey && lit) return lit;
     litKey = key;
     dimmed.clear();
-    nightTint = mix("#ffffff", "#3f5092", dark * 0.86);
+    nightTint = mix("#ffffff", "#465aa0", dark * 0.72);
     if (!dark && !warm) return (lit = bg);
     if (!lit || lit === bg) lit = canvas(W, H);
     const g = ctxOf(lit);
@@ -732,8 +732,8 @@ export function gardenView(world: World, garden: Garden): VerbInstance {
     });
     FAMILY_IDS.forEach((fam, c) => {
       FAMILIES[fam].recipe.forEach((pt, k) => {
-        const p = at({ x: colX(c + 1) + (k ? 8 : -8), y: y0 + 22 });
-        stamp(g, potionBead(pt, 6), p.x, p.y);
+        const p = at({ x: colX(c + 1) + (k ? 9 : -9), y: y0 + 24 });
+        stamp(g, potionBead(pt, 8), p.x, p.y);
       });
     });
     OOPS_IDS.forEach((id, r) => cell(id, x0 + 100 + 7 * 62 + 16, rowY(r)));

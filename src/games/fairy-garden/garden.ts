@@ -427,6 +427,9 @@ export function garden(world: World): Garden {
   }
 
   // ------------------------------------------------------------ fingers
+  /** When each side's collection page was opened (it folds itself away again, so it never blocks the garden for long). */
+  const pageAt = [0, 0];
+  const PAGE_S = 20;
   function finger(now: number): void {
     for (const t of world.input.taps) {
       fx.ring(t.x, t.y, glowCol, 44);
@@ -444,6 +447,7 @@ export function garden(world: World): Garden {
       const side: 0 | 1 | null = Math.abs(t.x - W / 2) < 36 ? (t.y > 905 ? 0 : t.y < H - 905 ? 1 : null) : null;
       if (side !== null) {
         st.page[side] = !st.page[side];
+        pageAt[side] = now;
         st.bookVersion++;
         sfx.hiss(0.12, 0.12, 5200);
         world.log("book-page", { side, open: st.page[side] });
@@ -847,6 +851,12 @@ export function garden(world: World): Garden {
       day(dt);
       layout(dt);
       if (st.prompt && now > st.prompt.until) st.prompt = null;
+      for (const side of [0, 1] as const) {
+        if (st.page[side] && now - pageAt[side] > PAGE_S) {
+          st.page[side] = false;
+          st.bookVersion++;
+        }
+      }
     },
   };
   return api;

@@ -731,9 +731,24 @@ export function pressedDot(): HTMLCanvasElement {
     return c;
   });
 }
+/** A bead of potion: flat and bright, so it reads at any size (book clues, the collection page, wish bubbles). */
 export function potionBead(p: PotionId, r = 7): HTMLCanvasElement {
   const col = p === "red" ? "#f0584f" : p === "yellow" ? "#ffd23c" : "#5b9bf0";
-  return cached(`pbead|${p}|${r}`, () => clay([{ lvl: "g", shapes: [S(circ(0, 0, r), col)] }], r + 9));
+  const dark = p === "red" ? "#9c2430" : p === "yellow" ? "#b98510" : "#2a55b0";
+  return cached(`pbead|${p}|${r}`, () => {
+    const c = canvas(r * 2 + 8, r * 2 + 8);
+    const g = ctxOf(c);
+    const m = r + 4;
+    g.fillStyle = `rgba(${"16,28,28"},0.35)`;
+    g.beginPath(); g.arc(m + r * 0.18, m + r * 0.24, r, 0, Math.PI * 2); g.fill();
+    g.fillStyle = dark;
+    g.beginPath(); g.arc(m, m, r, 0, Math.PI * 2); g.fill();
+    g.fillStyle = col;
+    g.beginPath(); g.arc(m - r * 0.08, m - r * 0.1, r * 0.86, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "rgba(255,255,255,0.85)";
+    g.beginPath(); g.ellipse(m - r * 0.34, m - r * 0.4, r * 0.3, r * 0.2, -0.6, 0, Math.PI * 2); g.fill();
+    return c;
+  });
 }
 
 /** A wish bubble: a clay cloud with one picture in it. */
