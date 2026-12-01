@@ -1,0 +1,17 @@
+[
+  { "id": "jack-ninja-dragon", "who": "jack", "say": "a game where you are ninjas sneaking past a sleeping dragon to steal its candy, and whoever gets the most candy wins" },
+  { "id": "jack-space-traders", "who": "jack", "say": "space traders. you fly to planets and buy low sell high and there are pirates and you can bluff about what's in your cargo" },
+  { "id": "jack-tower-defense", "who": "jack", "say": "tower defense but the towers are our pieces and you can combine two towers to make a super tower" },
+  { "id": "jack-soccer", "who": "jack", "say": "soccer but with magnets or something. me vs dad. I want to actually be able to beat him" },
+  { "id": "jack-vague", "who": "jack", "say": "idk something with explosions" },
+  { "id": "hastings-pet-shop", "who": "hastings", "say": "a pet shop wear you wash the puppys and they get fluffy" },
+  { "id": "hastings-mermaid", "who": "hastings", "say": "mermaids find tresure and a shark chases them" },
+  { "id": "hastings-cupcakes", "who": "hastings", "say": "I want to make cupcakes for a unicorn party and count the sprinkles" },
+  { "id": "hastings-horses", "who": "hastings", "say": "horses racing and I always win" },
+  { "id": "hastings-scary", "who": "hastings", "say": "a haunted house with ghosts that get you" },
+  { "id": "brooks-trucks", "who": "brooks", "say": "trucks! dump truck. dig dig" },
+  { "id": "brooks-dino", "who": "brooks", "say": "dinosaur eat cookies rawr" },
+  { "id": "brooks-rainbow", "who": "brooks", "say": "rainbow kitty" },
+  { "id": "brooks-one-word", "who": "brooks", "say": "poop" },
+  { "id": "family-road-trip", "who": "grownup", "say": "A road-trip game for all five of us where the kids can't just be carried by the parents, 15 minutes max, and Brooks must have a real job." }
+]

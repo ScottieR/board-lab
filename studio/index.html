@@ -181,7 +181,24 @@ button:focus-visible, textarea:focus-visible, [role="slider"]:focus-visible { ou
 .scene-note { margin-left: auto; font: 400 18px var(--hand); color: var(--ink-soft); }
 .scene.board-on .scene-note { color: #cbbfa9; }
 .scene canvas { width: 100%; height: auto; max-width: 100%; aspect-ratio: 16 / 9; display: block; }
-.finish { border: none; cursor: pointer; font: 700 14px var(--body); padding: 6px 12px; border-radius: 999px; background: var(--sticky); color: #2c2614; }
+.scene canvas.paper { touch-action: none; cursor: crosshair; box-shadow: 0 0 0 1px #e3e7ea; }
+.pgs { display: inline-flex; gap: 6px; margin-left: 6px; }
+.pg { width: 34px; height: 34px; border-radius: 50%; border: 2px solid #c9d3da; background: #fff; font: 700 14px var(--body); color: var(--ink); cursor: pointer; }
+.pg[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: #fff; }
+.draw-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding-top: 4px; }
+.ink { width: 40px; height: 40px; border-radius: 50%; border: 3px solid #fff; background: var(--c); cursor: pointer; box-shadow: 0 0 0 2px #c9d3da; }
+.ink[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--ink); transform: scale(1.08); }
+.tool { border: 2px solid var(--ink); background: #fff; border-radius: 999px; padding: 9px 14px; font: 700 14px var(--body); color: var(--ink); cursor: pointer; }
+.tool[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.tool:disabled, .scene-tab:disabled { opacity: .35; cursor: default; }
+.grow { flex: 1; }
+.starthint { margin: 0; color: #5a3b1f; font: 400 22px/1.3 var(--hand); }
+.checks { padding-top: 10px; border-top: 1px dashed var(--rule); display: flex; flex-wrap: wrap; gap: 6px; }
+.checks h4 { flex-basis: 100%; margin: 0 0 2px; font: 700 12px var(--body); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-soft); }
+.ck { font: 700 12px var(--body); padding: 3px 8px; border-radius: 999px; border: 1.5px solid #9bbf9f; color: #2f6b3a; }
+.ck.no { border-color: #e0b3ae; color: #a3392f; }
+.playlink { justify-self: start; font: 700 14px var(--body); color: #2c2614; background: var(--sticky); padding: 6px 12px; border-radius: 999px; text-decoration: none; }
+.finish { border: none; cursor: pointer; font: 700 15px var(--body); padding: 11px 16px; border-radius: 999px; background: var(--sticky); color: #2c2614; }
 
 /* ---- notebooks ---- */
 .books { display: grid; gap: 26px; }
@@ -295,17 +312,31 @@ const PLAYBOOK = `GAME DESIGN PLAYBOOK — great games make five deliberate choi
 5. ENDING: natural end in 5–20 minutes, a celebration everyone joins, a keepsake (album, book, photo), and an instant rematch with the best moment replayed.
 Also: everyone acts at least every 30 seconds; the littlest player has a job the team needs with no reading; a toy mode with no goal; each round adds one twist. NEVER: streaks, daily rewards, timers that punish stopping, lockouts, buying power or luck. The pull should be a fair puzzle you choose to replay, never a slot machine. Borrow openly from great games and name them ("like Jenga, but…"). Always keep the kid's own names, characters and silly ideas.
 CLICKS: a click on a piece can be an action (snap a photo, squeeze one drop, ring the bell, fire, "Liar!" buzzer; double-click; hold to charge then release). Printed clicky button pieces are NOT available yet — design every click to work today as a finger tap right beside the piece, and describe the clicky-piece version in "clickyUpgrade". Turning a piece in clicky steps (detents) works today.`;
-const RULES = `Design rules: one main action a 5-year-old gets in 5 seconds; every action gets an instant fun reaction; everyone plays at once (no waiting); the littlest player has an important job that needs no reading; failing is funny and soft, never scary; there's a "toy mode" with no goal; each round adds a twist; games last 5–20 minutes and end with a celebration; discoveries and collections beat instructions. Always keep the kid's own names, characters and silly ideas.`;
+// Two complete, excellent designs so Hoot knows what "finished" looks like.
+const EXAMPLES = `TWO FINISHED EXAMPLES (the quality bar — match their specificity, never copy them):
+A) "Fizzwick's Lab" — pitch: Pour your beakers into each other to discover steam, rainbows and dragons! VERB: twist a beaker next to another to pour. HOOK: combo discovery (like Little Alchemy) — 25 results in a Lab Book of empty outlines, chains like water+fire=steam, steam+air=cloud. EQUALIZER: co-op; every beaker matters and wrong mixes just fizzle with a funny puff. LEARNING: cause and effect, "change one thing" experiments. ENDING: the Lab Book fills, the Professor owl cheers, the book is kept. Littlest: owns one beaker and does the twist; every result is a picture. Toy mode: free mixing. Twist each round: the Professor asks for something harder. Pieces: 8 beakers (turn to pour), finger tap to empty.
+B) "Night Lights: Camera" — pitch: Shine your lantern to spot critters in the dark garden, then click to snap their photo! VERB: turn a lantern to sweep its beam, click to snap. HOOK: collecting — a photo album that keeps filling across rounds; shy owls only appear where two beams cross. EQUALIZER: co-op, plus the littlest can tap a spotted critter to snap it. LEARNING: just for fun (angles and aiming come free). ENDING: every critter photographed, album parade, "again?". Toy mode: free flashlight. Twist: more critters, shy ones needing teamwork. Pieces: lanterns (turn to aim, click to snap), fingers glow.`;
 
 // ---------------------------------------------------------------- state
 let who = null, design = null, turns = [], designId = null, status = "drafting", busy = false, speakOn = false;
-let sample = null, db = null, user = null, shelfRows = undefined, sceneView = null;
-const view = () => sceneView || (design && design.finalized ? "board" : "sketch");
+let sample = null, db = null, user = null, shelfRows = undefined, sceneView = null, canSee = false;
+const view = () => (design && design.title ? sceneView || (design.finalized ? "board" : "sketch") : "sketch");
+// sketchbook state
+const PENS = ["#2f2f36", "#e2478f", "#3f9a55", "#2f6fd6", "#f2a81d"], PEN_NAMES = ["Grey", "Pink", "Green", "Blue", "Yellow"];
+const PAGE_W = 1000, PAGE_H = 562, PAGE_MAX_POINTS = 4000, MAX_PAGES = 8;
+let pen = 0, erasing = false, pageIx = 0, undoStack = [], drawingNow = false, pendingRender = false, saveTimer = null;
+const newPage = () => ({ id: "p" + Date.now().toString(36), at: Date.now(), strokes: [], notes: [], read: true });
+const curPage = () => { if (!design) design = {}; if (!Array.isArray(design.pages) || !design.pages.length) design.pages = [newPage()]; pageIx = Math.min(pageIx, design.pages.length - 1); return design.pages[pageIx]; };
+const hasInk = (d) => !!(d && Array.isArray(d.pages) && d.pages.some((p) => p.strokes && p.strokes.length));
+const leanDesign = (d) => { if (!d) return {}; const { pages, review, ...lean } = d; return lean; };
+const CHECK_NAMES = { verb: "One clear move", turns: "No waiting", failure: "Funny fails", learning: "Learning in the move", ethics: "Fair and kind", ages: "Big and little" };
+const FILLABLE = ["hook", "equalizer", "learning", "ending", "littlestRole", "toyMode", "twist"];
+let criticSeq = 0, turnsSinceNudge = 9;
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 // ---------------------------------------------------------------- the clipboard
-function addMsg(role, text, choices) {
+function addMsg(role, text, choices, onPick) {
   const div = document.createElement("div");
   div.className = role === "hoot" ? "say-hoot" : role === "kid" ? "say-kid" : "say-note";
   div.textContent = text;
@@ -317,7 +348,8 @@ function addMsg(role, text, choices) {
       const b = document.createElement("button");
       b.className = "tile-btn"; b.type = "button";
       b.innerHTML = `<span class="pic" aria-hidden="true">${esc(c.emoji || "")}</span>${esc(c.label)}`;
-      b.onclick = () => { if (!busy) send(c.label); };
+      const ix = choices.indexOf(c);
+      b.onclick = () => { if (busy) return; if (onPick) { row.remove(); onPick(c, ix); } else send(c.label); };
       row.appendChild(b);
     }
     $("#log").appendChild(row);
@@ -345,7 +377,7 @@ function speak(text) {
 }
 
 // ---------------------------------------------------------------- Hoot (Claude)
-function promptFor(kidText, mode) {
+function promptFor(kidText, mode, image) {
   const d = DESIGNERS[who] || DESIGNERS.grownup;
   const history = turns.slice(-14).map((t) => `${t.role === "kid" ? d.name : "Hoot"}: ${t.text}`).join("\n");
   const task = mode === "amp"
@@ -361,11 +393,17 @@ Pieces this family owns: ${OUR_PIECES}.
 
 ${PLAYBOOK}
 
+${EXAMPLES}
+
 Known game shapes (pick the closest as "archetype"): ${ARCHETYPES}.
 
 ${task}
 
-Current design (JSON, may be empty): ${JSON.stringify(design || {})}
+${image ? `THE DRAWING: the attached image is ${d.name}'s drawing from sketchbook page ${image.page}. Kids draw IDEAS, not final art — never judge the drawing. Read it like a designer: figures and creatures are characters; objects are pieces or things in the world; ARROWS and motion lines are actions or rules (what makes what happen — turn each into the move or the physics); boxes and areas are places; repeated things are collectibles; numbers, hearts and stars are scoring. In "sees", list up to 5 parts you recognise. Make your single most important guess the question in "reply" ("Does the arrow mean…?") with yes/no-style choices. For every character, write "look": art direction for the polished 2.5D version the workshop will make (shapes, colours, personality, what to keep from the drawing). For every arrow, add an "actions" entry saying what it becomes in the game.
+
+` : ""}The kid's must-keep ideas (never drop or change these): ${JSON.stringify((design && design.mustKeep) || [])}
+
+Current design (JSON, may be empty): ${JSON.stringify(leanDesign(design))}
 
 Conversation so far:
 ${history || "(just starting)"}
@@ -385,9 +423,13 @@ Reply with ONLY a JSON object of this shape:
   "learning": "what you get better at BY doing the move, or 'just for fun'", "ending": "how it ends + the keepsake",
   "inspiredBy": ["Great Game — what we borrowed, e.g. 'Jenga — the wobble'"],
   "clickyUpgrade": "optional: what clicky printed pieces would add later",
+  "mustKeep": ["the kid's own must-keep ideas in their words (names, characters, silly twists) — add to this list, never remove"],
+  "characters": [{"name": "kid's name for it", "role": "who it is in the game", "look": "art direction for the polished version, max 25 words"}],
+  "actions": [{"who": "what acts", "does": "kid words", "becomes": "the game move or physics it turns into"}],
   "pieces": [{"piece": "Board Base | Arcade piece | Finger", "role": "what it is in the game (1-3 words)", "topper": "the 3D-printed topper idea", "how": "turn / hold / slide / place / together / click", "click": "optional: what a click on this piece does"}],
   "knobs": [{"label": "kid words (2-3 words)", "min": 1, "max": 10, "value": 5}]},
- "readyToBuild": false}
+ ${image ? `"sees": [{"n": 1, "what": "2-4 kid words", "kind": "character | thing | place | action", "x": 0-100, "y": 0-100, "means": "what it becomes in the game, max 12 words"}],
+ ` : ""}"readyToBuild": false}
 Set readyToBuild true only when all five choices (verb, hook, equalizer, learning, ending) are decided, pieces have roles, the youngest player has a real job, nothing is on the NEVER list, and the kid seems happy.`;
 }
 async function send(text) {
@@ -395,22 +437,59 @@ async function send(text) {
   if (!text.trim() || busy) return;
   addMsg("kid", text);
   turns.push({ role: "kid", text });
-  await ask(text, "chat");
+  turnsSinceNudge++;
+  // If the kid drew since Hoot last looked, Hoot sees the page with this message.
+  const pg = design && design.pages ? curPage() : null;
+  const img = canSee && pg && pg.strokes.length && !pg.read ? await pageImage(pg) : null;
+  await ask(text, "chat", img);
 }
-async function ask(text, mode) {
+async function lookNow() {
+  if (busy) return;
+  if (!who) { quiet("note", "First pick who's designing — tap a name peg at the top."); return; }
+  const pg = curPage();
+  if (!pg.strokes.length) { quiet("note", "Draw something first, then show Hoot."); return; }
+  if (!sample) { quiet("note", "Hoot can only look when this page is open in Claude."); return; }
+  if (!canSee) { quiet("note", "Hoot can't see drawings here yet. Tell Hoot about it instead."); return; }
+  addMsg("kid", "Look at my drawing!");
+  turns.push({ role: "kid", text: "Look at my drawing!" });
+  turnsSinceNudge++;
+  await ask("Look at my drawing!", "look", await pageImage(pg));
+}
+async function pageImage(pg) {
+  const c = document.createElement("canvas"); c.width = PAGE_W; c.height = PAGE_H;
+  drawPage(c, pg, true, true);
+  const blob = await new Promise((res) => c.toBlob(res, "image/png"));
+  return blob ? { blob, page: design.pages.indexOf(pg) + 1, pg } : null;
+}
+function mergeDesign(patch) {
+  const pages = design && design.pages, review = design && design.review, finalized = design && design.finalized;
+  const keep = [...new Set([...((design && design.mustKeep) || []), ...(Array.isArray(patch.mustKeep) ? patch.mustKeep : [])].map(String))].slice(0, 12);
+  design = { ...(design || {}), ...patch, mustKeep: keep };
+  if (pages) design.pages = pages; if (review) design.review = review; if (finalized) design.finalized = true;
+}
+function safeRender() { if (drawingNow) pendingRender = true; else renderGame(); }
+async function ask(text, mode, image) {
   if (!sample) { quiet("note", "Hoot can only talk when this page is open in Claude."); return; }
   busy = true; setBusy(); thinking(true);
   try {
-    const out = await sample.json(promptFor(text, mode), { modelTier: mode === "amp" ? "default" : "quick", cache: false });
+    const opts = { modelTier: mode === "amp" || image ? "default" : "quick", cache: false };
+    if (image) opts.images = [image.blob];
+    const out = await sample.json(promptFor(text, mode, image), opts);
     thinking(false);
     if (out && typeof out === "object") {
-      if (out.design && typeof out.design === "object") design = { ...(design || {}), ...out.design };
+      if (out.design && typeof out.design === "object") mergeDesign(out.design);
+      if (image && image.pg) {
+        image.pg.read = true;
+        if (Array.isArray(out.sees)) image.pg.notes = out.sees.slice(0, 5).map((n, i) => ({ n: i + 1, what: String(n.what || "").slice(0, 40), kind: String(n.kind || ""),
+          x: Math.max(4, Math.min(96, +n.x || 50)), y: Math.max(6, Math.min(94, +n.y || 50)), means: String(n.means || "").slice(0, 90) }));
+      }
       const reply = String(out.reply || "Ooh. Tell me more!");
       turns.push({ role: "hoot", text: reply });
       addMsg("hoot", reply, Array.isArray(out.choices) ? out.choices.slice(0, 4) : []);
       if (out.readyToBuild && design && !design.finalized) { design.finalized = true; sceneView = null;
         quiet("note", "The sketch is finished — see it on the Board. Stamp it “Build it!” when you're ready."); }
-      renderGame(); await save();
+      safeRender(); await save();
+      if (mode !== "amp") critique();
     }
   } catch (e) {
     thinking(false);
@@ -418,9 +497,55 @@ async function ask(text, mode) {
       : e && e.code === "rate_limited" ? "Hoot needs a little breather. Try again in a minute." : "Hoot got mixed up. Try saying that again.");
   } finally { busy = false; setBusy(); }
 }
+// A second, quieter designer checks Hoot's work in the background. It never slows the chat:
+// it fills blanks, records the six checks, and at most offers one suggestion the kid can accept.
+function criticPrompt(d, lean) {
+  return `You are a veteran family-game designer quietly reviewing a game design that a kid is making with an assistant called Hoot. The designer is ${d.name}, ${d.level}. Players: kids aged 5, 7 and 10 plus parents, around a touchscreen table that tracks physical pieces (turn, hold, slide, place, pieces together, fingers).
+
+${PLAYBOOK}
+
+The kid's must-keep ideas (never change these): ${JSON.stringify(lean.mustKeep || [])}
+
+The design: ${JSON.stringify(lean)}
+
+Run six checks honestly (fail anything vague or missing):
+- verb: is there ONE clear physical move a 5-year-old gets in 5 seconds?
+- turns: does every seat act at least every ~30 seconds, and does the youngest have a job the team needs with no reading?
+- failure: is failing funny and soft, and does it end naturally in under 20 minutes?
+- learning: is any learning inside the move itself (or honestly "just for fun")?
+- ethics: nothing from the NEVER list?
+- ages: could a 10-year-old find depth AND a 5-year-old win or matter (one clear equalizer)?
+
+Reply with ONLY this JSON:
+{"checks": [{"id": "verb|turns|failure|learning|ethics|ages", "pass": true, "why": "max 12 words"}],
+ "fill": {"hook|equalizer|learning|ending|littlestRole|toyMode|twist": "a strong value ONLY for fields that are empty in the design"},
+ "nudge": null}
+or, if a check fails or one change would clearly make it more fun, set "nudge" to {"say": "Hoot's suggestion in the kid's words, max 30 words, ONE concrete improvement for the weakest spot, naming a great game it borrows from when that helps", "yes": "2-3 word button label", "patch": {"design fields to change if the kid says yes"}}. At most one nudge. Never contradict a must-keep idea.`;
+}
+async function critique() {
+  if (!sample || !design || !design.title || !design.coreVerb) return;
+  const seq = ++criticSeq, d = DESIGNERS[who] || DESIGNERS.grownup;
+  let out;
+  try { out = await sample.json(criticPrompt(d, leanDesign(design)), { modelTier: "default", cache: false }); } catch { return; }
+  if (seq !== criticSeq || !design || !out || typeof out !== "object") return;
+  if (Array.isArray(out.checks)) design.review = out.checks.slice(0, 6).map((c) => ({ id: String(c.id || ""), pass: !!c.pass, why: String(c.why || "").slice(0, 90) }));
+  if (out.fill && typeof out.fill === "object") for (const k of FILLABLE) if (!design[k] && typeof out.fill[k] === "string") design[k] = out.fill[k];
+  safeRender(); save();
+  const n = out.nudge;
+  if (n && typeof n.say === "string" && n.say && !busy && turnsSinceNudge >= 2) {
+    turnsSinceNudge = 0;
+    turns.push({ role: "hoot", text: n.say });
+    addMsg("hoot", n.say, [{ emoji: "👍", label: String(n.yes || "Yes, do it").slice(0, 24) }, { emoji: "✋", label: "No thanks" }], (c, ix) => {
+      addMsg("kid", c.label); turns.push({ role: "kid", text: c.label });
+      if (ix === 0 && n.patch && typeof n.patch === "object") { mergeDesign(n.patch); addMsg("hoot", "Done! I added it."); turns.push({ role: "hoot", text: "Done! I added it." }); safeRender(); }
+      save();
+    });
+  }
+}
 function setBusy() {
   $("#send").disabled = busy;
-  document.querySelectorAll(".foil, .stamp-btn").forEach((b) => (b.disabled = busy || !design));
+  document.querySelectorAll(".foil, .stamp-btn").forEach((b) => (b.disabled = busy || !design || !design.title));
+  const lk = $("#look"); if (lk) lk.disabled = busy;
 }
 
 // ---------------------------------------------------------------- box lid art
@@ -523,63 +648,94 @@ function wrap(g, text, x, y, maxW, lh, maxLines) {
 
 // ---------------------------------------------------------------- sketch → board
 const SPOTS = [[0.24, 0.66], [0.74, 0.34], [0.5, 0.52], [0.2, 0.3], [0.8, 0.7], [0.5, 0.2], [0.35, 0.82], [0.66, 0.84]];
-function drawScene(cv, d, mode, small) { if (!cv) return; (mode === "board" ? drawBoard : drawSketch)(cv, d, !!small); }
+function drawScene(cv, d, mode, small) {
+  if (!cv) return;
+  if (mode === "board") return drawBoard(cv, d, !!small);
+  const pages = (d.pages || []).filter((p) => p.strokes && p.strokes.length);
+  drawPage(cv, pages[pages.length - 1] || { strokes: [], notes: [] }, !!small);
+}
 
-// Pencil on graph paper: wobbly double lines, hatching, hand-written labels.
-function drawSketch(cv, d, small) {
-  const W = cv.width, H = cv.height, g = cv.getContext("2d"), r = rng(hashOf((d.title || "") + "sketch"));
-  g.clearRect(0, 0, W, H);
-  if (small) { g.fillStyle = "#fdfdfb"; g.fillRect(0, 0, W, H); g.strokeStyle = "#e3ecf3"; g.lineWidth = 1;
-    for (let x = 0; x < W; x += 16) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
-    for (let y = 0; y < H; y += 16) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); } }
-  const lead = "rgba(45,45,52,";
-  const wob = (pts, close, w = 1) => {
-    for (let pass = 0; pass < 2; pass++) {
-      g.strokeStyle = lead + (pass ? ".35)" : ".8)"); g.lineWidth = (W / 640) * (pass ? 1 : 1.6) * w; g.lineCap = "round"; g.lineJoin = "round";
-      g.beginPath();
-      const all = close ? [...pts, pts[0]] : pts;
-      all.forEach(([x, y], i) => {
-        const jx = (r() - 0.5) * W * 0.004, jy = (r() - 0.5) * W * 0.004;
-        if (i === 0) g.moveTo(x + jx, y + jy); else {
-          const [px, py] = all[i - 1]; const mx = (px + x) / 2 + (r() - 0.5) * W * 0.006, my = (py + y) / 2 + (r() - 0.5) * W * 0.006;
-          g.quadraticCurveTo(mx, my, x + jx, y + jy); }
-      });
-      g.stroke();
+// A sketchbook page: dotted paper, the kid's own strokes, and Hoot's numbered red-pencil notes.
+function strokePath(g, st, k) {
+  g.strokeStyle = PENS[st.c] || PENS[0]; g.lineWidth = (st.w || 6) * k; g.lineCap = "round"; g.lineJoin = "round";
+  const p = st.p; g.beginPath(); g.moveTo(p[0] * k, p[1] * k);
+  if (p.length === 2) g.lineTo(p[0] * k + 0.1, p[1] * k + 0.1);
+  for (let i = 2; i < p.length; i += 2) g.lineTo(p[i] * k, p[i + 1] * k);
+  g.stroke();
+}
+function drawPage(cv, page, small, bare) {
+  const W = cv.width, H = cv.height, g = cv.getContext("2d"), k = W / PAGE_W;
+  g.fillStyle = "#fdfdfb"; g.fillRect(0, 0, W, H);
+  if (!bare) { g.fillStyle = "#d5e0ea"; for (let y = 14; y < PAGE_H; y += 28) for (let x = 14; x < PAGE_W; x += 28) { g.beginPath(); g.arc(x * k, y * k, 1.5 * k, 0, 6.3); g.fill(); } }
+  for (const st of page.strokes || []) strokePath(g, st, k);
+  if (bare) return;
+  if (!(page.strokes || []).length && !small) {
+    g.fillStyle = "#9aa3ad"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.font = `${34 * k}px "Patrick Hand", cursive`; g.fillText("Draw your idea here", W / 2, H / 2 - 22 * k);
+    g.font = `${22 * k}px "Patrick Hand", cursive`; g.fillText("people, things, and arrows for what happens", W / 2, H / 2 + 20 * k);
+  }
+  for (const n of page.notes || []) {
+    const x = n.x / 100 * W, y = n.y / 100 * H, r = (small ? 20 : 15) * k;
+    g.fillStyle = "#d8402c"; g.beginPath(); g.arc(x, y, r, 0, 6.3); g.fill();
+    g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `700 ${r * 1.15}px "Atkinson Hyperlegible", sans-serif`; g.fillText(String(n.n), x, y + r * 0.06);
+    if (small) continue;
+    const left = n.x > 62; g.textAlign = left ? "right" : "left"; g.font = `${25 * k}px "Patrick Hand", cursive`;
+    const label = n.what, tx = x + (left ? -1 : 1) * (r + 8 * k), tw = g.measureText(label).width;
+    g.fillStyle = "rgba(253,253,251,.86)"; g.fillRect(left ? tx - tw - 5 * k : tx - 5 * k, y - 15 * k, tw + 10 * k, 30 * k);
+    g.fillStyle = "#d8402c"; g.fillText(label, tx, y);
+  }
+}
+function wireDrawing(cv) {
+  const page = curPage();
+  let cur = null, pid = null;
+  const pos = (e) => { const r = cv.getBoundingClientRect(); return [Math.round((e.clientX - r.left) * PAGE_W / r.width), Math.round((e.clientY - r.top) * PAGE_H / r.height)]; };
+  const points = () => page.strokes.reduce((n, st) => n + st.p.length / 2, 0);
+  const eraseAt = (x, y) => {
+    for (let i = page.strokes.length - 1; i >= 0; i--) {
+      const p = page.strokes[i].p;
+      for (let j = 0; j < p.length; j += 2) if (Math.hypot(p[j] - x, p[j + 1] - y) < 16) {
+        undoStack.push({ t: "del", stroke: page.strokes[i], i }); page.strokes.splice(i, 1); page.read = false; drawPage(cv, page); return;
+      }
     }
   };
-  const circ = (x, y, rad, w) => { const pts = []; for (let i = 0; i <= 18; i++) { const t = (i / 18) * Math.PI * 2 + 0.3; pts.push([x + Math.cos(t) * rad * (1 + (r() - 0.5) * 0.06), y + Math.sin(t) * rad * (1 + (r() - 0.5) * 0.06)]); } wob(pts, false, w); };
-  const hand = (text, x, y, size, align = "left") => { g.font = `${size}px "Patrick Hand", cursive`; g.fillStyle = lead + ".85)"; g.textAlign = align; g.textBaseline = "middle"; g.fillText(text, x, y); };
-  const arrow = (x1, y1, x2, y2) => { wob([[x1, y1], [(x1 + x2) / 2 + (r() - .5) * 20, (y1 + y2) / 2 + (r() - .5) * 20], [x2, y2]]);
-    const a = Math.atan2(y2 - y1, x2 - x1), h = W * 0.016; wob([[x2 - Math.cos(a - .5) * h, y2 - Math.sin(a - .5) * h], [x2, y2], [x2 - Math.cos(a + .5) * h, y2 - Math.sin(a + .5) * h]]); };
-  // the table
-  const m = W * 0.06, bx = m, by = H * 0.13, bw = W - m * 2, bh = H - by - H * 0.08;
-  wob([[bx, by], [bx + bw, by], [bx + bw, by + bh], [bx, by + bh]], true, 1.4);
-  wob([[bx + bw * .03, by + bh * .05], [bx + bw * .97, by + bh * .05], [bx + bw * .97, by + bh * .95], [bx + bw * .03, by + bh * .95]], true, .8);
-  hand(small ? (d.title || "") : `sketch: ${d.title || "our game"}`, m, H * 0.065, H * (small ? .085 : .065));
-  if (!small) hand("Board", bx + bw - 6, by - H * 0.03, H * 0.04, "right");
-  // a few doodles of the world, lightly hatched
-  for (let i = 0; i < (small ? 4 : 7); i++) {
-    const x = bx + bw * (.1 + r() * .8), y = by + bh * (.12 + r() * .76), rad = H * (.03 + r() * .05);
-    g.save(); g.globalAlpha = .45; circ(x, y, rad, .7);
-    g.beginPath(); g.arc(x, y, rad, 0, Math.PI * 2); g.clip();
-    g.strokeStyle = lead + ".25)"; g.lineWidth = 1; for (let k = -rad; k < rad; k += 6) { g.beginPath(); g.moveTo(x + k, y - rad); g.lineTo(x + k + rad, y + rad); g.stroke(); }
-    g.restore();
-  }
-  // pieces with how they move
-  const pcs = (d.pieces || []).filter((p) => !/finger/i.test(p.piece || "")).slice(0, small ? 4 : 6);
-  pcs.forEach((p, i) => {
-    const [fx, fy] = SPOTS[i]; const x = bx + bw * fx, y = by + bh * fy, rad = H * .065;
-    circ(x, y, rad, 1.3);
-    wob([[x - rad * .25, y - rad * .95], [x, y - rad * 1.35], [x + rad * .25, y - rad * .95]]); // nose
-    const how = String(p.how || "").toLowerCase();
-    if (how.includes("turn")) { const pts = []; for (let k = 0; k <= 10; k++) { const t = -2.4 + k * .17; pts.push([x + Math.cos(t) * rad * 1.5, y + Math.sin(t) * rad * 1.5]); } wob(pts); const [ex, ey] = pts[pts.length - 1]; wob([[ex - 10, ey - 4], [ex, ey], [ex - 2, ey - 12]]); }
-    else if (how.includes("slide") || how.includes("carry")) arrow(x + rad * 1.2, y, x + rad * 2.8, y - rad * .6);
-    else if (how.includes("place") || how.includes("stamp")) { arrow(x, y - rad * 2.6, x, y - rad * 1.5); }
-    if (!small) hand(String(p.role || ""), x + rad * 1.25, y + rad * 1.1, H * .045);
-    if (how.includes("together") && pcs[i + 1]) { const [nx, ny] = SPOTS[i + 1]; g.setLineDash([6, 8]); wob([[x, y], [bx + bw * nx, by + bh * ny]], false, .6); g.setLineDash([]); }
-  });
-  if (!small && d.magicMoment) { const t = String(d.magicMoment); g.save(); hand("★ " + (t.length > 60 ? t.slice(0, 58) + "…" : t), bx + bw - 10, by + bh + H * .045, H * .04, "right"); g.restore(); }
+  cv.onpointerdown = (e) => {
+    if (pid !== null) return;
+    pid = e.pointerId; try { cv.setPointerCapture(pid); } catch {}
+    drawingNow = true; e.preventDefault();
+    const [x, y] = pos(e);
+    if (erasing) { eraseAt(x, y); return; }
+    if (points() >= PAGE_MAX_POINTS) { quiet("note", "This page is full. Tap + to start a new page."); pid = null; drawingNow = false; return; }
+    if (!page.strokes.length) drawPage(cv, { strokes: [], notes: [] }, true);   // clear the "draw here" hint
+    cur = { c: pen, w: 6, p: [x, y] }; strokePath(cv.getContext("2d"), cur, cv.width / PAGE_W);
+  };
+  cv.onpointermove = (e) => {
+    if (e.pointerId !== pid) return;
+    const [x, y] = pos(e);
+    if (erasing) { eraseAt(x, y); return; }
+    if (!cur) return;
+    const n = cur.p.length;
+    if (Math.hypot(x - cur.p[n - 2], y - cur.p[n - 1]) < 3) return;
+    const g = cv.getContext("2d"), k = cv.width / PAGE_W;
+    g.strokeStyle = PENS[cur.c]; g.lineWidth = cur.w * k; g.lineCap = "round"; g.beginPath(); g.moveTo(cur.p[n - 2] * k, cur.p[n - 1] * k); g.lineTo(x * k, y * k); g.stroke();
+    cur.p.push(x, y);
+  };
+  const up = (e) => {
+    if (e.pointerId !== pid) return;
+    pid = null; drawingNow = false;
+    if (cur) { page.strokes.push(cur); undoStack.push({ t: "add" }); cur = null; page.read = false; }
+    $("#undo") && ($("#undo").disabled = !undoStack.length);
+    scheduleSave();
+    if (pendingRender) { pendingRender = false; renderGame(); } else drawPage(cv, page);
+  };
+  cv.onpointerup = up; cv.onpointercancel = up;
 }
+function undoOp() {
+  const page = curPage(), op = undoStack.pop();
+  if (!op) return;
+  if (op.t === "add") page.strokes.pop(); else page.strokes.splice(Math.min(op.i, page.strokes.length), 0, op.stroke);
+  page.read = false; scheduleSave();
+}
+function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(save, 1500); }
 
 // The real thing: wood-framed Board, the game on the screen, printed pieces on the glass.
 function drawBoard(cv, d, small) {
@@ -631,30 +787,41 @@ function drawBoard(cv, d, small) {
 const statusTag = (s) => ({ drafting: "Draft · saved as you go", queued: "Waiting in the workshop", building: "In the workshop", designed: "Designed · check the shelf", ready: "Ready to play" }[s] || s);
 function renderGame() {
   const el = $("#panel-game");
-  if (!design || !design.title) {
-    el.innerHTML = `<div class="box closed"><div class="lidblank"><div><b>Your game's box</b>
-      <span>Pick who's designing, then tell Hoot what your game is about. The box fills up as you talk: the lid, the rules, the pieces and the dials.</span></div></div>
+  if (!who) {
+    el.innerHTML = `<div class="box closed"><div class="lidblank"><div><b>Your sketchbook</b>
+      <span>Pick who's designing. Then draw your idea or tell Hoot about it. Hoot reads your drawing and the game box fills up: the lid, the rules, the pieces and the dials.</span></div></div>
       <button class="plain" type="button" id="go-start">Or start from a box on the shelf</button></div>`;
     $("#go-start").onclick = () => selectTab("start");
     return;
   }
-  const d = design;
+  const pg = curPage();
+  const d = design, titled = !!d.title, sk = view() === "sketch";
+  const pageDate = `page ${pageIx + 1} · ${new Date(pg.at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
   const pal = Array.isArray(d.palette) ? d.palette : [];
   const tokenColors = [pal[1] || "#d9822b", pal[2] || "#3f8fd8", "#5aa469", "#b05fc4", "#e0574f", "#3aa0a0"];
   const rule = (h, v) => (v ? `<div class="rule"><h4>${esc(h)}</h4><p>${esc(v)}</p></div>` : "");
   const pieces = (d.pieces || []).slice(0, 8);
   const knobs = (d.knobs || []).slice(0, 4);
   el.innerHTML = `<article class="box">
+    <div class="scene${sk ? "" : " board-on"}" id="scene-wrap">
+      <div class="scene-bar">
+        <button class="scene-tab" type="button" id="v-sketch" aria-pressed="${sk}">Sketchbook</button>
+        <button class="scene-tab" type="button" id="v-board" aria-pressed="${!sk}" ${titled ? "" : "disabled"}>On the Board</button>
+        ${sk ? `<span class="pgs" role="group" aria-label="Pages">${d.pages.map((p, i) => `<button class="pg" type="button" data-pg="${i}" aria-pressed="${i === pageIx}" aria-label="Page ${i + 1}">${i + 1}</button>`).join("")}${d.pages.length < MAX_PAGES ? `<button class="pg" type="button" id="pg-add" aria-label="New page">+</button>` : ""}</span>
+        ${titled && !d.finalized ? `<button class="tool" type="button" id="finish" style="margin-left:auto">Finish sketch</button>` : `<span class="scene-note">${esc(pageDate)}</span>`}` : `<span class="scene-note">what it looks like on the table</span>`}
+      </div>
+      <canvas id="scene" class="${sk ? "paper" : ""}" width="1280" height="720" role="img" aria-label="${sk ? "Sketchbook page: draw here" : "Preview of the game on the Board"}"></canvas>
+      ${sk ? `<div class="draw-tools">
+        ${PENS.map((c, i) => `<button class="ink" type="button" data-pen="${i}" aria-pressed="${!erasing && pen === i}" aria-label="${PEN_NAMES[i]} pencil" style="--c:${c}"></button>`).join("")}
+        <button class="tool" type="button" id="eraser" aria-pressed="${erasing}">Eraser</button>
+        <button class="tool" type="button" id="undo" ${undoStack.length ? "" : "disabled"}>Undo</button>
+        <span class="grow"></span>
+        <button class="finish" type="button" id="look">Show Hoot</button>
+      </div>` : ""}
+    </div>
+    ${!titled ? `<p class="starthint">Draw your idea, then tap “Show Hoot”. Or just tell Hoot about it.</p></article>` : `
     <div class="lid"><canvas id="lid" width="1280" height="720" role="img" aria-label="Box lid for ${esc(d.title)}"></canvas>
       ${status !== "drafting" ? `<div class="stamped">${esc(status === "ready" ? "Ready to play" : "In the workshop")}</div>` : ""}</div>
-    <div class="scene${view() === "board" ? " board-on" : ""}" id="scene-wrap">
-      <div class="scene-bar">
-        <button class="scene-tab" type="button" id="v-sketch" aria-pressed="${view() === "sketch"}">Sketch</button>
-        <button class="scene-tab" type="button" id="v-board" aria-pressed="${view() === "board"}">On the Board</button>
-        ${d.finalized ? `<span class="scene-note">what it looks like on the table</span>` : `<button class="finish" type="button" id="finish">Finish the sketch</button><span class="scene-note">still sketching…</span>`}
-      </div>
-      <canvas id="scene" width="1280" height="720" role="img" aria-label="${d.finalized ? "Preview of the game on the Board" : "Pencil sketch of the game on the Board"}"></canvas>
-    </div>
     <div class="insert">
       <div class="leaflet">
         <h3>How to play</h3>
@@ -664,6 +831,7 @@ function renderGame() {
         ${rule("Why you'll play again", d.hook)}${rule("You'll get better at", d.learning)}${rule("How it ends", d.ending)}
         ${rule("Just playing", d.toyMode)}${rule("The magic moment", d.magicMoment)}
         ${Array.isArray(d.inspiredBy) && d.inspiredBy.length ? rule("Inspired by", d.inspiredBy.slice(0, 3).join(" · ")) : ""}
+        ${Array.isArray(d.review) && d.review.length ? `<div class="checks"><h4>Hoot's checklist</h4>${d.review.map((c) => `<span class="ck ${c.pass ? "" : "no"}" title="${esc(c.why)}">${c.pass ? "✓" : "…"} ${esc(CHECK_NAMES[c.id] || c.id)}</span>`).join("")}</div>` : ""}
       </div>
       <div class="right">
         ${pieces.length ? `<div class="trayw"><h4>In the box</h4><div class="tray">${pieces.map((p, i) => `
@@ -684,16 +852,28 @@ function renderGame() {
       <button class="plain" type="button" id="fresh">New game</button>
       <span class="tag">${esc(statusTag(status))}</span>
     </div>
-  </article>`;
-  const lid = $("#lid");
-  const paint = () => { paintLid(lid, d); drawScene($("#scene"), d, view()); };
+  </article>`}`;
+  const lid = $("#lid"), scene = $("#scene");
+  const paint = () => { if (lid) paintLid(lid, d); if (sk) drawPage(scene, pg); else drawBoard(scene, d, false); };
   paint();
-  if (document.fonts) document.fonts.ready.then(paint);
+  if (document.fonts) document.fonts.ready.then(() => { if (!drawingNow && scene.isConnected) paint(); });
   const show = (board) => { sceneView = board ? "board" : "sketch"; renderGame(); };
   $("#v-sketch").onclick = () => show(false);
   $("#v-board").onclick = () => show(true);
+  if (sk) {
+    wireDrawing(scene);
+    el.querySelectorAll(".ink").forEach((b) => (b.onclick = () => { pen = +b.dataset.pen; erasing = false;
+      el.querySelectorAll(".ink").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); $("#eraser").setAttribute("aria-pressed", "false"); }));
+    $("#eraser").onclick = () => { erasing = !erasing; $("#eraser").setAttribute("aria-pressed", String(erasing));
+      el.querySelectorAll(".ink").forEach((x) => x.setAttribute("aria-pressed", String(!erasing && +x.dataset.pen === pen))); };
+    $("#undo").onclick = () => { undoOp(); drawPage(scene, pg); $("#undo").disabled = !undoStack.length; };
+    $("#look").onclick = lookNow;
+    el.querySelectorAll("[data-pg]").forEach((b) => (b.onclick = () => { pageIx = +b.dataset.pg; undoStack = []; renderGame(); }));
+    if ($("#pg-add")) $("#pg-add").onclick = () => { design.pages.push(newPage()); pageIx = design.pages.length - 1; undoStack = []; renderGame(); };
+  }
   if ($("#finish")) $("#finish").onclick = () => { design.finalized = true; sceneView = "board"; save(); renderGame();
     addMsg("hoot", "Your sketch is finished! Here's how it looks on the real Board."); };
+  if (!titled) { setBusy(); return; }
   knobs.forEach((k, i) => wireKnob($("#knob" + i), i));
   $("#build").onclick = build;
   $("#amp").onclick = () => { if (!busy && who) { addMsg("kid", "Make it amazing!"); turns.push({ role: "kid", text: "Make it amazing!" }); ask("Make it amazing!", "amp"); } };
@@ -747,7 +927,7 @@ function renderStarters() {
     selectTab("game");
     if (!who) { quiet("note", "First pick who's designing — tap a name peg at the top."); return; }
     fresh(true);
-    design = { title: s.t, pitch: s.p, palette: s.pal, motif: s.motif, remixOf: s.id };
+    design = { title: s.t, pitch: s.p, palette: s.pal, motif: s.motif, remixOf: s.id, pages: [newPage()] };
     renderGame();
     send(`Let's make our own version of ${s.t}! ${s.p}`);
   }));
@@ -797,7 +977,7 @@ function renderBooks() {
 }
 
 function openDesign(r) {
-  sceneView = null;
+  sceneView = null; pageIx = 0; undoStack = [];
   designId = r.id; design = r.design || null; turns = r.turns || []; status = r.status || "drafting";
   if (r.who && DESIGNERS[r.who]) pickWho(r.who, true);
   $("#log").innerHTML = "";
@@ -807,11 +987,12 @@ function openDesign(r) {
 
 // ---------------------------------------------------------------- saving & building
 async function save() {
-  if (!db || !design) return;
+  clearTimeout(saveTimer);
+  if (!db || !design || !(design.title || hasInk(design))) return;
   try {
     if (!designId) designId = "g" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     await db.collection("designs").doc(designId).set({
-      title: design.title || "Untitled game", pitch: design.pitch || "", who, designerName: DESIGNERS[who]?.name || "",
+      title: design.title || "Untitled idea", pitch: design.pitch || "", who, designerName: DESIGNERS[who]?.name || "",
       design, turns: turns.slice(-30), status, updatedAt: Date.now(),
       createdBy: user ? await user.id().catch(() => null) : null,
     });
@@ -824,7 +1005,7 @@ async function build() {
   addMsg("hoot", "Your game is off to the workshop. I'll put it on the shelf when it's ready to play!");
 }
 function fresh(silent) {
-  sceneView = null;
+  sceneView = null; pageIx = 0; undoStack = []; criticSeq++;
   design = null; turns = []; designId = null; status = "drafting";
   $("#log").innerHTML = "";
   if (silent !== true) greet();
@@ -838,12 +1019,13 @@ function pickWho(id, silent) {
   speakOn = id === "brooks" || id === "hastings";
   $("#speak").setAttribute("aria-pressed", String(speakOn));
   if (!silent && !turns.length) greet();
+  if (!silent) renderGame();
 }
 function greet() {
   $("#log").innerHTML = "";
   const n = DESIGNERS[who]?.name;
   if (!n) { quiet("note", "Tap a name peg at the top to start designing."); return; }
-  addMsg("hoot", `Hi ${n}! Let's make a game. What should it be about?`,
+  addMsg("hoot", `Hi ${n}! Let's make a game. Draw your idea in the sketchbook, or tell me: what should it be about?`,
     [{ emoji: "🧪", label: "Potions" }, { emoji: "🐉", label: "Dragons" }, { emoji: "🍬", label: "Candy" }, { emoji: "🧚", label: "Fairies" }]);
 }
 function selectTab(name) {
@@ -869,6 +1051,7 @@ renderGame();
 (async () => {
   if (!window.claude) return;
   [sample, db, user] = await Promise.all([claude.use("sample"), claude.use("db"), claude.use("user")]);
+  if (sample && sample.limits) sample.limits().then((l) => { canSee = !!(l && l.images); }).catch(() => {});
   if (!db) return;
   const timer = setTimeout(() => { shelfRows = []; if (!$("#view-shelf").hidden) renderShelf(); }, 10000);
   db.collection("designs").orderBy("updatedAt", "desc").limit(60).onSnapshot((snap) => {

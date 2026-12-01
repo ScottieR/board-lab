@@ -20,12 +20,22 @@ export interface Space {
   offsetY: number;
   /** Convert a pointer position (clientX/Y) into board coordinates. */
   toBoard(clientX: number, clientY: number): { x: number; y: number };
+  /** Convert board coordinates into a page position (clientX/Y). */
+  toClient(x: number, y: number): { x: number; y: number };
+  /**
+   * Keep a strip of the window (CSS px, at the bottom) free of the board — the
+   * Piece Simulator parks its piece tray there. Always 0 on the device.
+   */
+  setBottomInset(cssPx: number): void;
   /** Reset the transform so drawing calls use board coordinates. */
   begin(): void;
 }
 
 export function createSpace(canvas: HTMLCanvasElement): Space {
   const ctx = canvas.getContext("2d")!;
+  let left = 0;
+  let top = 0;
+  let insetBottom = 0;
   const space: Space = {
     canvas,
     ctx,
@@ -35,9 +45,22 @@ export function createSpace(canvas: HTMLCanvasElement): Space {
     toBoard(clientX, clientY) {
       const dpr = window.devicePixelRatio || 1;
       return {
-        x: (clientX * dpr - space.offsetX) / space.scale,
-        y: (clientY * dpr - space.offsetY) / space.scale,
+        x: ((clientX - left) * dpr - space.offsetX) / space.scale,
+        y: ((clientY - top) * dpr - space.offsetY) / space.scale,
       };
+    },
+    toClient(x, y) {
+      const dpr = window.devicePixelRatio || 1;
+      return {
+        x: (x * space.scale + space.offsetX) / dpr + left,
+        y: (y * space.scale + space.offsetY) / dpr + top,
+      };
+    },
+    setBottomInset(cssPx) {
+      const next = Math.max(0, Math.round(cssPx));
+      if (next === insetBottom) return;
+      insetBottom = next;
+      resize();
     },
     begin() {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -49,13 +72,23 @@ export function createSpace(canvas: HTMLCanvasElement): Space {
 
   const resize = (): void => {
     const dpr = window.devicePixelRatio || 1;
-    canvas.width = Math.round(window.innerWidth * dpr);
-    canvas.height = Math.round(window.innerHeight * dpr);
-    space.scale = Math.min(canvas.width / BOARD_W, canvas.height / BOARD_H);
-    space.offsetX = (canvas.width - BOARD_W * space.scale) / 2;
-    space.offsetY = (canvas.height - BOARD_H * space.scale) / 2;
+    // Size from the canvas's own box (it fills the page), so this also works
+    // when the page is embedded and isn't exactly the window.
+    const rect = canvas.getBoundingClientRect();
+    left = rect.left;
+    top = rect.top;
+    const w = Math.round((rect.width || window.innerWidth) * dpr);
+    const h = Math.round((rect.height || window.innerHeight) * dpr);
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+    // Never let the inset squeeze the board to nothing on a tiny window.
+    const usableH = Math.max(h * 0.4, h - insetBottom * dpr);
+    space.scale = Math.min(w / BOARD_W, usableH / BOARD_H);
+    space.offsetX = (w - BOARD_W * space.scale) / 2;
+    space.offsetY = (usableH - BOARD_H * space.scale) / 2;
   };
   resize();
   window.addEventListener("resize", resize);
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(resize).observe(canvas);
   return space;
 }

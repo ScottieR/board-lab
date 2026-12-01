@@ -5,7 +5,7 @@ import { styleOf, type StyleCard } from "./art/styles";
 import { Fx } from "./fx";
 import { seatOf } from "./seats";
 import { Sfx } from "./sfx";
-import type { GameRecipe, Look, Seat } from "./types";
+import type { GameMeta, Look, Seat } from "./types";
 
 /** Anything living on the table that isn't a physical piece. */
 export interface Thing {
@@ -53,7 +53,8 @@ type Handler = (payload: Record<string, unknown>) => void;
 const EMPTY: InputFrame = emptyFrame();
 
 export class World {
-  readonly recipe: GameRecipe;
+  /** The game's id, title, mode, pieces… (named `recipe` since recipes came first). */
+  readonly recipe: GameMeta;
   readonly style: StyleCard;
   readonly fx = new Fx();
   readonly sfx = new Sfx();
@@ -75,7 +76,7 @@ export class World {
   /** Set by the runtime: paint ground + things (used by lenses/magnifiers). */
   drawScene: (g: CanvasRenderingContext2D, detail: boolean, upright: number) => void = () => {};
 
-  constructor(recipe: GameRecipe) {
+  constructor(recipe: GameMeta) {
     this.recipe = recipe;
     this.style = styleOf(recipe.style);
     this.sfx.root = this.style.rootHz;

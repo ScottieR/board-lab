@@ -1,7 +1,7 @@
 import { BOARD_H, BOARD_W } from "../../board/space";
 import { describePerson, drawPerson, randomPerson, type PersonTraits } from "../art/draw";
 import { forSeat } from "../seats";
-import type { Seat, VerbInstance, VerbUse } from "../types";
+import type { Seat, VerbInstance, VerbParams } from "../types";
 import type { Thing, World } from "../world";
 import { deg, num, rand, str } from "./util";
 
@@ -12,7 +12,7 @@ const SEAT_COLORS = ["#ef6f6c", "#5b8def", "#f6c445", "#5cc58a"];
  * dabs; inside the lens the scene is crisp and every character turns to face
  * whoever is holding it (the lens "up" follows the piece's nose).
  */
-export function loupe(world: World, u: VerbUse): VerbInstance {
+export function loupe(world: World, u: VerbParams = {}): VerbInstance {
   const role = str(u, "role", "loupe");
   const radius = num(u, "radius", 160);
   const zoom = num(u, "zoom", 2.6);
@@ -83,7 +83,7 @@ const keyOf = (p: PersonTraits): string =>
  * "wanted" characters (plus look-alike decoys). Centre one in your lens and
  * hold still to claim it. Bigger crowds each round.
  */
-export function hunt(world: World, u: VerbUse): VerbInstance {
+export function hunt(world: World, u: VerbParams = {}): VerbInstance {
   const crowd = num(u, "crowd", 55);
   const perRound = num(u, "perRound", 12);
   const wantedCount = num(u, "wanted", 3);

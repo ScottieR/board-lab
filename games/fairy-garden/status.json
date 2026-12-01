@@ -1,0 +1,1 @@
+{ "stage": 1, "round": 1, "gates": { "concept": false, "taste": false, "build": false, "tests": false }, "risks": ["Piece ownership and sizes assumed"], "studioDesignId": null }

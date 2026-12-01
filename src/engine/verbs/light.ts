@@ -1,6 +1,6 @@
 import { BOARD_H, BOARD_W } from "../../board/space";
 import { textBothSides } from "../seats";
-import type { VerbInstance, VerbUse } from "../types";
+import type { VerbInstance, VerbParams } from "../types";
 import type { Light, Thing, World } from "../world";
 import { bool, deg, list, num, str } from "./util";
 
@@ -9,7 +9,7 @@ import { bool, deg, list, num, str } from "./util";
 const COLORS = ["#ffd166", "#7bdff2", "#f7a8d8", "#b8f2a6", "#ffb07c", "#c8b6ff", "#ff8fab", "#9be7ff"];
 
 /** beam — a piece casts a cone of light where it points. Turn it to sweep. */
-export function beam(world: World, u: VerbUse): VerbInstance {
+export function beam(world: World, u: VerbParams = {}): VerbInstance {
   const role = str(u, "role", "lantern");
   const range = num(u, "range", 560);
   const half = deg(num(u, "angle", 60) / 2);
@@ -47,7 +47,7 @@ export function beam(world: World, u: VerbUse): VerbInstance {
 }
 
 /** glow — fingers (or a piece role) make a small round light. */
-export function glow(world: World, u: VerbUse): VerbInstance {
+export function glow(world: World, u: VerbParams = {}): VerbInstance {
   const role = str(u, "role", "finger");
   const radius = num(u, "radius", 110);
   return {
@@ -60,7 +60,7 @@ export function glow(world: World, u: VerbUse): VerbInstance {
 }
 
 /** darkness — the table is night; only lights cut through. */
-export function darkness(world: World, u: VerbUse): VerbInstance {
+export function darkness(world: World, u: VerbParams = {}): VerbInstance {
   const alpha = num(u, "alpha", 0.97);
   const stars = bool(u, "stars", true);
   const canvas = document.createElement("canvas");
@@ -150,7 +150,7 @@ function inLight(l: Light, x: number, y: number): boolean {
  * finger tap beside the lantern. The littlest player can tap a spotted
  * critter directly to snap it.
  */
-export function find(world: World, u: VerbUse): VerbInstance {
+export function find(world: World, u: VerbParams = {}): VerbInstance {
   const tag = str(u, "tag", "hidden");
   const time = num(u, "time", 0.7);
   const shyTag = str(u, "shyTag", "shy");
