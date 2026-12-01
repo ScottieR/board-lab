@@ -717,10 +717,10 @@ function renderGame() {
       ${knobs.length ? `<div class="dialrow">${knobs.map((k, i) => `<div class="dial"><div class="knob" role="slider" tabindex="0" id="knob${i}" data-i="${i}" aria-label="${esc(k.label)}" aria-valuemin="${+k.min || 0}" aria-valuemax="${+k.max || 10}" aria-valuenow="${+k.value || 5}"><i></i></div><output id="kv${i}">${+k.value || 5}</output><span>${esc(k.label)}</span></div>`).join("")}</div>` : ""}
     </details>
     <div class="acts">
-      <button class="btn" type="button" id="build">Build it!</button>
+      <button class="btn" type="button" id="build">${esc(({ queued: "Send my changes", building: "Send my changes", designed: "Rebuild with my changes", ready: "Rebuild with my changes" })[status] || "Build it!")}</button>
       <button class="btn ghost" type="button" id="amp">Make it amazing</button>
       <button class="btn text" type="button" id="fresh">New game</button>
-      <span class="tag">${esc(statusTag(status))}</span>
+      <span class="tag">${esc(buildNote || statusTag(status))}</span>${status !== "drafting" ? `<button class="btn text" type="button" id="copyw">Copy for the workshop</button>` : ""}
     </div></div>`;
   knobs.forEach((k, i) => wireKnob($("#knob" + i), i));
   document.querySelectorAll(".dchip").forEach((b) => (b.onclick = () => { decEdit = b.dataset.di === "new" ? -1 : +b.dataset.di; renderGame(); const t = $("#dtext"); if (t) { t.focus(); t.select(); } }));
@@ -734,6 +734,9 @@ function renderGame() {
     if ($("#drem")) $("#drem").onclick = () => { const list = design.decided.slice(); (design.removed = design.removed || []).push(list[decEdit]); list.splice(decEdit, 1); design.decided = list; done(); save(); };
   }
   $("#build").onclick = build;
+  if ($("#copyw")) $("#copyw").onclick = async () => { const t = JSON.stringify({ id: designId, title: design.title, by: DESIGNERS[who]?.name, status, design: leanDesign(design), turns: turns.slice(-30) }, null, 1);
+    try { await navigator.clipboard.writeText(t); buildNote = "Copied. Paste it to Claude."; } catch { buildNote = "Couldn't copy here."; }
+    clearTimeout(buildTimer); buildTimer = setTimeout(() => { buildNote = ""; renderGame(); }, 4000); renderGame(); };
   $("#amp").onclick = () => { if (!busy && who) { addMsg("kid", "Make it amazing!"); turns.push({ role: "kid", text: "Make it amazing!" }); ask("Make it amazing!", "amp"); } };
   $("#fresh").onclick = () => fresh();
   setBusy();
@@ -792,7 +795,10 @@ function renderShelf() {
   if (shelfRows === undefined) return empty("Looking on the shelf…");
   const boxes = shelfRows.filter((r) => r.status && r.status !== "drafting");
   if (!boxes.length) return empty("Nothing here yet. Every idea is kept in your notebook; tap “Build it!” on one and the workshop turns it into a real Board game, with pieces you can 3D-print.");
+  const playable = boxes.filter((r) => r.status === "ready" && r.play);
   el.innerHTML = `<div><h3>Our shelf</h3><div class="grid">${boxes.map((r) => gcard(r.id, { title: r.title, palette: r.design?.palette }, `${r.designerName || ""} · ${r.pitch || ""}`, statusTag(r.status))).join("")}</div>
+    ${playable.length ? `<div class="playrow">${playable.map((r) => `<a class="playlink" href="${PLAYER_URL}#${esc(r.play)}" target="_blank" rel="noopener">Play ${esc(r.title)}</a>`).join("")}</div>` : ""}
+    ${boxes.some((r) => r.status !== "ready") ? `<p class="sub">Tap a box to change it. Games marked “Waiting” or “In the workshop” can't be played yet; the workshop is still building them.</p>` : ""}
     ${boxes.filter((r) => r.suggestion).map((r) => `<p class="sug">Hoot's idea for ${esc(r.title)} after playtesting: ${esc(r.suggestion)}</p>`).join("")}</div>`;
   el.querySelectorAll(".gcard").forEach((b) => (b.onclick = () => openDesign(shelfRows.find((r) => r.id === b.dataset.key))));
 }
@@ -846,11 +852,16 @@ async function save() {
     });
   } catch { /* keep designing; the next save retries */ }
 }
+let buildNote = "", buildTimer = 0;
 async function build() {
   if (!design) return;
-  status = "queued"; await save(); renderGame();
-  addMsg("hoot", "Your game is off to the workshop. I'll put it on the shelf when it's ready to play!");
-  quiet("note", "The workshop writes the full rules, the printable pieces and the code, and tests it.");
+  const again = status !== "drafting";
+  status = "queued"; await save();
+  buildNote = again ? "Sent! The workshop has your latest changes." : "Sent to the workshop!";
+  clearTimeout(buildTimer); buildTimer = setTimeout(() => { buildNote = ""; renderGame(); }, 4000);
+  renderGame();
+  addMsg("hoot", again ? "Got it. The workshop will rebuild it with everything you added." : "Your game is off to the workshop. I'll put it on the shelf when it's ready to play!");
+  quiet("note", "The workshop writes the full rules, the printable pieces and the code, and tests it. It isn't instant.");
 }
 function fresh(silent) {
   pageIx = 0; undoStack = []; criticSeq++; decEdit = null;
