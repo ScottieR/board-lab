@@ -37,6 +37,23 @@ Apple Design Award for Delight and Fun — made with and for our kids.**
 10. **The screen referees and reveals; people decide and persuade.** Automate the bookkeeping and leave the
     talking to the humans.
 
+## 2b. Board's own piece rules (docs.dev.board.fun/guides/piece-interaction-design)
+
+Checked against our rules in Dec 2026; these were missing and now apply to every game, preview and build.
+- **Pace for hands, not reflexes.** Moving a piece takes longer than tapping. Make the game understandable with the screen off: the pieces alone show what is happening.
+- **Sort every piece into Pawn, Action or Reaction** and let its shape say which: characters are Pawns (place and slide, never require twist or shake), tools are Actions (one affordance, stateless, fire on the frame "touched" turns true, visible and audible reaction), terrain is Reaction (placed once, consequences show on screen).
+- **Introduce Place, then Slide.** Keep Twist, Shake and Trace for after about ten minutes of play. Never require two interactions at once.
+- **Placement is the key signifier.** Glowing target, not a thin outline; confirm with sight and sound; about 200 ms hold-to-confirm; never snap mid-slide; never add smoothing on top of the SDK's; never auto-correct a player's piece.
+- **Invalid moves explain themselves** (red outline or X plus a few words: "Already occupied", "Not your turn"). Silent rejection feels like a bug.
+- **Rotation:** 5 degrees tolerance on a 90 degree snap is forgiving, 1 degree reads as broken; show deadbands at cardinal angles; the piece's shape must show its axis. A twist is a gesture (rate of change), rotation is a value.
+- **Hold:** about 200 ms is comfortable, over 1.5 s feels stuck; give continuous feedback while holding (meter, rising tone). There is no touch edge event: diff the flag per frame, and only trust it on pieces (some, like Strata blocks, never report touched).
+- **Shake and trace:** shake = rapid direction reversals for one contact (reset on lift, give audio since eyes are on the hand); trace = show a faint stencil, accept about 70% match, score while tracing.
+- **Icons:** one silhouette icon per piece used everywhere and at every scale; show state by colour, fill or outline, not by swapping the icon. Fade action hints once the player shows understanding.
+- **Tutorial in the first 30 seconds:** you pick the first interaction (an easy Place of the most important pawn), over-confirm the first success, let failure teach.
+- **Design thresholds for drift:** a few millimetres and a few degrees; tracking drops on fast moves, angled lifts and hands covering the piece. Prototype on hardware early; simulators miss piece inertia and hand effects.
+- **If a player would wish for a mouse, the mechanic is not native to Board.**
+- **Our own pieces:** keep one glyph name table per game (never bake piece names into shared code); glyph ids are 1-based for pieces, 0 for fingers; a game can only use the glyph ids of the piece sets we own.
+
 ## 3. Everyone at the table plays, all ages
 
 11. **The youngest player contributes something the team needs, without reading:** a finger glow for shy owls, the
