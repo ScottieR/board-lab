@@ -250,7 +250,8 @@ function cached(key: string, make: () => HTMLCanvasElement): HTMLCanvasElement {
 
 /** A creature in colour. `far` = turned to face the far long edge (the light does not turn with it). */
 export function creatureSprite(id: string, scale = 2, far = false): HTMLCanvasElement {
-  return cached(`cr|${id}|${scale}|${far}`, () => clay(creatureLumps(id), 44 * scale + 14, { scale, rot: far ? 180 : 0 }));
+  const k = Math.round(scale * 20) / 20;
+  return cached(`cr|${id}|${k}|${far}`, () => clay(creatureLumps(id), 44 * k + 14, { scale: k, rot: far ? 180 : 0 }));
 }
 /** Not yet welcomed: the creature's shape pressed into the page. */
 export function silhouetteSprite(id: string, scale: number, far: boolean, hot = false): HTMLCanvasElement {
@@ -266,7 +267,7 @@ export function silhouetteSprite(id: string, scale: number, far: boolean, hot = 
 }
 
 // ---------------------------------------------------------------- plants
-export const PLANT_HALF = 190;
+export const PLANT_HALF = 160;
 const GROW = [0.4, 0.58, 0.74, 0.9, 1];
 
 function tootlebell(stage: number): Lump[] {
@@ -516,28 +517,41 @@ function world(g: Ctx, lump: Lump, cx: number, cy: number, half: number, opts?: 
   renderClay(g, [lump], cx, cy, half, opts);
 }
 
-function drawBed(g: Ctx, b: { x: number; y: number }): void {
+type Task = () => void;
+
+function bedTasks(g: Ctx, b: { x: number; y: number }): Task[] {
   const R = rngF(Math.round(b.x * 7 + b.y));
-  g.save();
-  g.globalAlpha = 0.5;
-  g.drawImage(glow("#2a1a16", BED_R + 26, 1), b.x - BED_R - 26, b.y - BED_R - 20);
-  g.restore();
-  world(g, { lvl: 3, shapes: [S(blob(0, 0, BED_R + 2, 11, 0.035, R), C.soil)] }, b.x, b.y, BED_R + 50);
+  const soil = blob(0, 0, BED_R + 2, 11, 0.035, R);
   const crumbs: Shape[] = [];
   for (let i = 0; i < 34; i++) {
     const [x, y] = pol(Math.sqrt(R()) * (BED_R - 22), R() * 360);
     crumbs.push(S(blob(x, y, 4 + R() * 6, 5, 0.3, R), R() > 0.5 ? "#8c5c46" : C.soil2));
   }
-  world(g, { lvl: 1, shapes: crumbs }, b.x, b.y, BED_R + 20);
+  const stones: { x: number; y: number; d: string; fill: string }[] = [];
   const n = 15;
   for (let i = 0; i < n; i++) {
     const a = (i * 360) / n + R() * 9;
     const [x, y] = pol(BED_R + 3 + R() * 5, a, b.x, b.y);
-    world(g, { lvl: "g", shapes: [S(blob(0, 0, 14 + R() * 6, 6, 0.14, R, 0.84), i % 3 === 0 ? C.peb2 : i % 3 === 1 ? C.peb : "#d2c4a8")] }, x, y, 40);
+    stones.push({ x, y, d: blob(0, 0, 14 + R() * 6, 6, 0.14, R, 0.84), fill: i % 3 === 0 ? C.peb2 : i % 3 === 1 ? C.peb : "#d2c4a8" });
   }
+  return [
+    () => {
+      // a pressed dish: dark lip, then crumbly soil domed inside it
+      g.save();
+      g.globalAlpha = 0.5;
+      g.drawImage(glow("#2a1a16", BED_R + 26, 1), b.x - BED_R - 26, b.y - BED_R - 20);
+      g.restore();
+      world(g, { lvl: 3, shapes: [S(soil, C.soil)] }, b.x, b.y, BED_R + 50);
+    },
+    () => world(g, { lvl: 1, shapes: crumbs }, b.x, b.y, BED_R + 20),
+    ...[0, 5, 10].map((k) => (): void => {
+      for (const st of stones.slice(k, k + 5)) world(g, { lvl: "g", shapes: [S(st.d, st.fill)] }, st.x, st.y, 40);
+    }),
+  ];
 }
 
-function drawFoliage(g: Ctx): void {
+function foliageTasks(g: Ctx): Task[] {
+  const tasks: Task[] = [];
   const fan = (cx: number, cy: number, n: number, a0: number, a1: number, len: number, cols: string[], seed: number): void => {
     const R = rngF(seed);
     for (let layer = 0; layer < cols.length; layer++) {
@@ -546,7 +560,8 @@ function drawFoliage(g: Ctx): void {
         const a = a0 + ((a1 - a0) * (i + 0.5 + (R() - 0.5) * 0.5)) / m;
         const l = len * (1 - layer * 0.22) * (0.8 + R() * 0.35);
         const [mx, my] = pol(l / 2, a, cx, cy);
-        world(g, { lvl: 3, tr: { x: cx - mx, y: cy - my, rot: a }, shapes: [S(petal(l, l * 0.44, 0.7), cols[layer]), ...groove(`M${f(l * 0.12)},0L${f(l * 0.88)},0`, 4, 0.45)] }, mx, my, l / 2 + 44);
+        const col = cols[layer];
+        tasks.push(() => world(g, { lvl: 3, tr: { x: cx - mx, y: cy - my, rot: a }, shapes: [S(petal(l, l * 0.44, 0.7), col), ...groove(`M${f(l * 0.12)},0L${f(l * 0.88)},0`, 4, 0.45)] }, mx, my, l / 2 + 44));
       }
     }
   };
@@ -554,6 +569,7 @@ function drawFoliage(g: Ctx): void {
   fan(1965, 1110, 9, 182, 262, 310, ["#2f6a52", "#3d8560", "#52a06c"], 7);
   fan(-36, 1112, 6, 276, 352, 210, ["#5fa35c", "#86c468"], 12);
   fan(-30, -30, 6, 6, 86, 190, ["#5fa35c", "#86c468"], 14);
+  return tasks;
 }
 
 /** The seed dish at the left short edge (rot 180 gives the right one). Seeds are drawn live. */
@@ -584,57 +600,70 @@ function drawPad(g: Ctx, far: boolean): void {
   g.restore();
 }
 
-/** Everything that never moves, lit once: moss, cushions, stones, pond, beds, tree corners, shade, dishes, pads. */
-export function buildBackground(): HTMLCanvasElement {
+/**
+ * Everything that never moves, lit once: moss, cushions, stones, pond, beds,
+ * tree corners, shade, dishes, pads. Lighting clay takes a while (a couple of
+ * seconds in all on a laptop, longer on the Board), so the garden is built as a
+ * list of small steps and the game runs a few each frame: the table is playable
+ * at once and the garden settles in around the players.
+ */
+export function backgroundBuilder(): { canvas: HTMLCanvasElement; tasks: Task[] } {
   const c = canvas(W, H);
   const g = ctxOf(c);
-  g.drawImage(mossGround(W, H, C.moss), 0, 0);
+  g.fillStyle = C.moss;
+  g.fillRect(0, 0, W, H);
+  const tasks: Task[] = [...mossGround(g, W, H, C.moss)];
   // moss cushions
   const R = rngF(17);
   for (let i = 0; i < 16; i++) {
     const x = R() * W, y = R() * H, r = 22 + R() * 30;
     const sides = 7 + Math.round(R() * 3);
+    const d = scallop(0, 0, r, sides, 0.28, R, 0.2);
     if (BEDS.some((b) => Math.hypot(b.x - x, b.y - y) < 185 + r)) continue;
     if (Math.hypot(x - POND.x, y - POND.y) < 150 || (y > 860 && x > 380 && x < 1320) || (y < 220 && x > 600 && x < 1540) || x < 150 || x > W - 150) continue;
-    world(g, { lvl: 3, shapes: [S(scallop(0, 0, r, sides, 0.28, R, 0.2), i % 3 ? C.moss2 : C.mossD)] }, x, y, r * 1.4 + 44);
+    tasks.push(() => world(g, { lvl: 3, shapes: [S(d, i % 3 ? C.moss2 : C.mossD)] }, x, y, r * 1.4 + 44));
   }
-  // the key light: warm from the upper left
-  g.save();
-  g.globalCompositeOperation = "soft-light";
-  const key = g.createRadialGradient(W * 0.08, H * 0.3, 0, W * 0.08, H * 0.3, W * 0.9);
-  key.addColorStop(0, "rgba(255,223,154,0.42)");
-  key.addColorStop(0.55, "rgba(255,223,154,0.1)");
-  key.addColorStop(1, "rgba(255,223,154,0)");
-  g.fillStyle = key;
-  g.fillRect(0, 0, W, H);
-  g.restore();
+  tasks.push(() => {
+    // the key light: warm from the upper left
+    g.save();
+    g.globalCompositeOperation = "soft-light";
+    const key = g.createRadialGradient(W * 0.08, H * 0.3, 0, W * 0.08, H * 0.3, W * 0.9);
+    key.addColorStop(0, "rgba(255,223,154,0.42)");
+    key.addColorStop(0.55, "rgba(255,223,154,0.1)");
+    key.addColorStop(1, "rgba(255,223,154,0)");
+    g.fillStyle = key;
+    g.fillRect(0, 0, W, H);
+    g.restore();
+  });
   // stepping stones
   const Rs = rngF(21);
-  ([[168, 540], [246, 520], [322, 548], [476, 546], [548, 520], [868, 514], [1046, 566], [1672, 548], [1752, 528]] as const).forEach(([x, y], i) => {
-    world(g, { lvl: "g", shapes: [S(blob(0, 0, 24 + Rs() * 8, 7, 0.12, Rs, 0.82), i % 2 ? C.peb : C.peb2)] }, x, y, 60);
-  });
+  const steps = ([[168, 540], [246, 520], [322, 548], [476, 546], [548, 520], [868, 514], [1046, 566], [1672, 548], [1752, 528]] as const).map(([x, y], i) => ({ x, y, d: blob(0, 0, 24 + Rs() * 8, 7, 0.12, Rs, 0.82), fill: i % 2 ? C.peb : C.peb2 }));
+  for (let k = 0; k < steps.length; k += 3) tasks.push(() => { for (const st of steps.slice(k, k + 3)) world(g, { lvl: "g", shapes: [S(st.d, st.fill)] }, st.x, st.y, 60); });
   // pond: a ring of stone and a bead of resin water (the sun in it is drawn live)
-  world(g, { lvl: 3, shapes: [S(blob(0, 0, POND.r + 20, 10, 0.07, rngF(31)), C.peb2)] }, POND.x, POND.y, POND.r + 70);
-  world(g, { lvl: 0, shapes: [S(blob(0, 0, POND.r + 1, 12, 0.03, rngF(33)), "#1f5f7a")] }, POND.x, POND.y, POND.r + 20);
-  world(g, { lvl: "g", shapes: [S(blob(0, 0, POND.r - 3, 12, 0.03, rngF(34)), C.water)] }, POND.x, POND.y, POND.r + 20, { noShadow: true });
-  for (const b of BEDS) drawBed(g, b);
-  drawFoliage(g);
-  // the old tree's shade over the right half, with dapples of light in it
-  g.save();
-  g.globalCompositeOperation = "multiply";
-  g.globalAlpha = 0.78;
-  g.drawImage(softShape(W, H, shadePath(), "#5f7fa6", 20, "evenodd"), 0, 0);
-  g.restore();
-  for (const far of [false, true]) {
-    drawDish(g, far);
-    drawPad(g, far);
-  }
-  const vig = g.createRadialGradient(W * 0.45, H * 0.5, W * 0.4, W * 0.45, H * 0.5, W * 0.8);
-  vig.addColorStop(0, "rgba(12,20,24,0)");
-  vig.addColorStop(1, "rgba(12,20,24,0.6)");
-  g.fillStyle = vig;
-  g.fillRect(0, 0, W, H);
-  return c;
+  tasks.push(() => {
+    world(g, { lvl: 3, shapes: [S(blob(0, 0, POND.r + 20, 10, 0.07, rngF(31)), C.peb2)] }, POND.x, POND.y, POND.r + 70);
+    world(g, { lvl: 0, shapes: [S(blob(0, 0, POND.r + 1, 12, 0.03, rngF(33)), "#1f5f7a")] }, POND.x, POND.y, POND.r + 20);
+    world(g, { lvl: "g", shapes: [S(blob(0, 0, POND.r - 3, 12, 0.03, rngF(34)), C.water)] }, POND.x, POND.y, POND.r + 20, { noShadow: true });
+  });
+  for (const b of BEDS) tasks.push(...bedTasks(g, b));
+  tasks.push(...foliageTasks(g));
+  tasks.push(() => {
+    // the old tree's shade over the right half, with dapples of light in it
+    g.save();
+    g.globalCompositeOperation = "multiply";
+    g.globalAlpha = 0.78;
+    g.drawImage(softShape(W, H, shadePath(), "#5f7fa6", 20, "evenodd"), 0, 0);
+    g.restore();
+  });
+  for (const far of [false, true]) tasks.push(() => drawDish(g, far), () => drawPad(g, far));
+  tasks.push(() => {
+    const vig = g.createRadialGradient(W * 0.45, H * 0.5, W * 0.4, W * 0.45, H * 0.5, W * 0.8);
+    vig.addColorStop(0, "rgba(12,20,24,0)");
+    vig.addColorStop(1, "rgba(12,20,24,0.6)");
+    g.fillStyle = vig;
+    g.fillRect(0, 0, W, H);
+  });
+  return { canvas: c, tasks };
 }
 
 // ---------------------------------------------------------------- the Fairy Book

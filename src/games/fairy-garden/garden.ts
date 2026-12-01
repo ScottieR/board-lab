@@ -12,7 +12,7 @@ import {
   type BedId, type PotionId, type RoleId, type SeedId,
 } from "./data";
 import {
-  addPotion, addWater, canMove, clearance, clockRuns, dotArc, guestLeaves, hushHold, hushStep, isMoving, isSulking, lightAt, nearestBed, newBeds,
+  addPotion, addWater, canMove, clearance, clockRuns, dotArc, dotPositions, guestLeaves, hushHold, hushStep, isMoving, isSulking, lightAt, nearestBed, newBeds,
   paceOf, phaseAt, plant, pourTick, rareCandidate, roundOf, seatRare, sipPotion, sipWater, tickBed, trackStill, transplant, uproot, wishFor,
   type Bed, type Guest, type Pace, type Phase, type Pour, type Rules, type Still, type Wish,
 } from "./logic";
@@ -471,6 +471,15 @@ export function garden(world: World): Garden {
       const grab = nearestBed(t.x, t.y, st.beds.filter(canMove), BED_R - 10);
       if (grab) st.drags.set(t.contactId, { kind: "plant", bed: grab.id, x: t.x, y: t.y, x0: t.x, y0: t.y, active: false });
     }
+    // A click on a piece parked by a rustling bloom calls its guest out too: a printed
+    // button when custom pieces are on, a finger tap beside the piece when they are off.
+    for (const c of world.input.clicks) {
+      const rustling = nearestBed(c.contact.x, c.contact.y, st.beds.filter((b) => b.guest && !st.welcomes.has(b.id)), LANTERN_REACH + 40);
+      if (rustling && !st.lantern.carrying) {
+        startWelcome(rustling, "tap");
+        world.log("click-welcome", { glyph: c.contact.glyphId, via: c.via, bed: rustling.id });
+      }
+    }
     for (const [id, d] of st.drags) {
       const f = world.input.fingers.find((c) => c.contactId === id);
       if (f) {
@@ -767,10 +776,13 @@ export function garden(world: World): Garden {
       if (bed && w) {
         const far = l.y < H / 2; // toward whoever holds the lantern
         const base = far ? -90 : 90;
+        // keep off this bed's own thirst dots
+        const f = fxOf(bed.id);
+        const marks = bed.bloomed || Number.isNaN(f.dotShown) ? [] : dotPositions(bed, thirstOf(bed.seed!, st.rules.thirstiest), f.dotAngle).map((d) => ({ ...d, r: 18 }));
         let best = base, bestC = -Infinity;
-        for (const off of [0, 40, -40, 75, -75, 110, -110]) {
+        for (const off of [0, 40, -40, 75, -75, 110, -110, 145, -145, 180]) {
           const a = ((base + off) * Math.PI) / 180;
-          const c = clearance(bed.x + 170 * Math.cos(a), bed.y + 170 * Math.sin(a), 44, pieces, bed.id);
+          const c = clearance(bed.x + 170 * Math.cos(a), bed.y + 170 * Math.sin(a), 44, pieces, bed.id, marks);
           if (c > bestC + 6) {
             bestC = c;
             best = base + off;

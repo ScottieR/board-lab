@@ -242,29 +242,35 @@ export function renderClay(target: Ctx, lumps: readonly Lump[], ox: number, oy: 
     const L = LEVELS[String(lump.lvl)];
     const k = Math.max(0.5, opts.scale ?? 1);
     const bevel = L.bevel * Math.min(1.4, k);
+    // Light only the part of the scratch this lump covers: blurred passes cost by the pixel.
+    const box = inkBox(A.canvas, size, Math.ceil(bevel * 4) + 4);
+    if (!box) continue;
+    const [bx, by, bw, bh] = box;
     // everything that is NOT this lump: its "shadow" falling inward is the bevel
     C.save();
     C.setTransform(1, 0, 0, 1, 0, 0);
     C.globalCompositeOperation = "source-over";
     C.clearRect(0, 0, C.canvas.width, C.canvas.height);
     C.fillStyle = "#000";
-    C.fillRect(0, 0, size, size);
+    C.fillRect(bx, by, bw, bh);
     C.globalCompositeOperation = "destination-out";
-    C.drawImage(A.canvas, 0, 0);
+    C.drawImage(A.canvas, bx, by, bw, bh, bx, by, bw, bh);
     C.restore();
     A.save();
     A.setTransform(1, 0, 0, 1, 0, 0);
-    // The complement is drawn far off-canvas; only its blurred "shadow" lands on the lump.
-    const FAR = 4096;
+    A.beginPath();
+    A.rect(bx, by, bw, bh);
+    A.clip();
     const edge = (op: GlobalCompositeOperation, rgb: string, alpha: number, dx: number, dy: number, blur: number): void => {
       A.globalCompositeOperation = op;
       A.shadowColor = `rgba(${rgb},${Math.min(1, alpha)})`;
       A.shadowBlur = blur;
-      A.shadowOffsetX = dx + FAR;
+      A.shadowOffsetX = dx;
       A.shadowOffsetY = dy;
-      A.drawImage(C.canvas, 0, 0, size, size, -FAR, 0, size, size);
+      A.drawImage(C.canvas, bx, by, bw, bh, bx, by, bw, bh);
     };
-    // shade lower right, then the warm key light upper left
+    // shade lower right, then the warm key light upper left. (The complement itself also
+    // draws, but only outside the lump, and that is wiped at the end.)
     edge("multiply", "70,52,96", L.dark * 1.5, -bevel * 0.9, -bevel * 1.1, bevel * 2.2);
     edge("screen", "255,232,190", L.light * 0.7, bevel * 0.9, bevel * 1.1, bevel * 1.8);
     if (lump.lvl === 3 || lump.lvl === 2) {
@@ -280,11 +286,11 @@ export function renderClay(target: Ctx, lumps: readonly Lump[], ox: number, oy: 
     A.globalCompositeOperation = "source-over";
     A.globalAlpha = L.noise;
     A.fillStyle = clayNoise(A);
-    A.fillRect(0, 0, size, size);
+    A.fillRect(bx, by, bw, bh);
     // keep only the lump itself
     A.globalAlpha = 1;
     A.globalCompositeOperation = "destination-out";
-    A.drawImage(C.canvas, 0, 0, size, size, 0, 0, size, size);
+    A.drawImage(C.canvas, bx, by, bw, bh, bx, by, bw, bh);
     A.restore();
     target.save();
     if (!opts.noShadow) {
@@ -293,9 +299,32 @@ export function renderClay(target: Ctx, lumps: readonly Lump[], ox: number, oy: 
       target.shadowOffsetX = L.dx * Math.min(1.2, k);
       target.shadowOffsetY = L.dy * Math.min(1.2, k);
     }
-    target.drawImage(A.canvas, 0, 0, size, size, left, top, size, size);
+    target.drawImage(A.canvas, bx, by, bw, bh, left + bx, top + by, bw, bh);
     target.restore();
   }
+}
+
+let probe: Ctx | null = null;
+/** Where the scratch has ink, grown by `pad` and kept inside it: [x, y, w, h]. Found on a 1/8-size copy. */
+function inkBox(c: HTMLCanvasElement, size: number, pad: number): [number, number, number, number] | null {
+  const n = Math.ceil(size / 8);
+  if (!probe || probe.canvas.width < n) probe = canvas(Math.max(n, 128), Math.max(n, 128)).getContext("2d", { willReadFrequently: true })!;
+  probe.clearRect(0, 0, n, n);
+  probe.drawImage(c, 0, 0, n * 8, n * 8, 0, 0, n, n);
+  const d = probe.getImageData(0, 0, n, n).data;
+  let x0 = n, y0 = n, x1 = -1, y1 = -1;
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      if (d[(y * n + x) * 4 + 3] === 0) continue;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      if (y > y1) y1 = y;
+    }
+  }
+  if (x1 < 0) return null;
+  const bx = Math.max(0, x0 * 8 - 8 - pad), by = Math.max(0, y0 * 8 - 8 - pad);
+  return [bx, by, Math.min(size, (x1 + 1) * 8 + 8 + pad) - bx, Math.min(size, (y1 + 1) * 8 + 8 + pad) - by];
 }
 
 /** A finished sprite whose artwork origin is the canvas centre. */
@@ -376,14 +405,11 @@ export function mix(a: string, b: string, t: number): string {
 // ---------------------------------------------------------------- the moss
 /**
  * The ground: rolling lumps and a fuzzy nap, both lit from the upper left.
- * Per-pixel, once (about a tenth of a second), instead of the frame's two
- * full-screen lighting filters.
+ * Per-pixel, once, instead of the frame's two full-screen lighting filters.
+ * Returns the work as a list of small steps (bands of rows) so it can be
+ * spread over several frames.
  */
-export function mossGround(w: number, h: number, base: string): HTMLCanvasElement {
-  const c = canvas(w, h);
-  const g = ctxOf(c);
-  const img = g.createImageData(w, h);
-  const px = img.data;
+export function mossGround(g: Ctx, w: number, h: number, base: string, rows = 36): (() => void)[] {
   const n = parseInt(base.slice(1), 16);
   const br = (n >> 16) & 255, bg = (n >> 8) & 255, bb = n & 255;
   const hash = (x: number, y: number): number => {
@@ -401,35 +427,47 @@ export function mossGround(w: number, h: number, base: string): HTMLCanvasElemen
   // low-frequency lumps on a coarse grid, bilinearly read back
   const step = 8, gw = Math.ceil(w / step) + 3, gh = Math.ceil(h / step) + 3;
   const lump = new Float32Array(gw * gh);
-  for (let j = 0; j < gh; j++) {
-    for (let i = 0; i < gw; i++) {
-      const x = i * step, y = j * step;
-      lump[j * gw + i] = vnoise(x / 190, y / 190) + 0.45 * vnoise(x / 70 + 9, y / 70 + 4) + 0.2 * vnoise(x / 28 + 3, y / 28 + 7);
-    }
+  const tasks: (() => void)[] = [
+    () => {
+      for (let j = 0; j < gh; j++) {
+        for (let i = 0; i < gw; i++) {
+          const x = i * step, y = j * step;
+          lump[j * gw + i] = vnoise(x / 190, y / 190) + 0.45 * vnoise(x / 70 + 9, y / 70 + 4) + 0.2 * vnoise(x / 28 + 3, y / 28 + 7);
+        }
+      }
+    },
+  ];
+  for (let y0 = 0; y0 < h; y0 += rows) {
+    tasks.push(() => {
+      const bandH = Math.min(rows, h - y0);
+      const img = g.createImageData(w, bandH);
+      const px = img.data;
+      for (let y = y0; y < y0 + bandH; y++) {
+        const gy = Math.floor(y / step), ty = (y % step) / step;
+        // the fine nap: one hash per pixel, embossed against the pixel up and to the left
+        let prev = hash(-1, y - 1);
+        for (let x = 0; x < w; x++) {
+          const gx = Math.floor(x / step), tx = (x % step) / step;
+          const i0 = gy * gw + gx;
+          const a = lump[i0], b = lump[i0 + 1], c = lump[i0 + gw], d = lump[i0 + gw + 1];
+          const here = a + (b - a) * tx + (c - a) * ty + (a - b - c + d) * tx * ty;
+          const a2 = lump[i0 + gw + 1], b2 = lump[i0 + gw + 2], c2 = lump[i0 + 2 * gw + 1], d2 = lump[i0 + 2 * gw + 2];
+          const there = a2 + (b2 - a2) * tx + (c2 - a2) * ty + (a2 - b2 - c2 + d2) * tx * ty;
+          // slope facing the light (upper left) is bright
+          const cur = hash(x, y);
+          const k = 1 + (there - here) * 1.15 + (cur - prev) * 0.16 + (hash(x >> 1, y >> 1) - 0.5) * 0.09 + (here - 0.8) * 0.1;
+          prev = hash(x, y - 1);
+          const o = ((y - y0) * w + x) * 4;
+          px[o] = Math.max(0, Math.min(255, br * k));
+          px[o + 1] = Math.max(0, Math.min(255, bg * k));
+          px[o + 2] = Math.max(0, Math.min(255, bb * k));
+          px[o + 3] = 255;
+        }
+      }
+      g.putImageData(img, 0, y0);
+    });
   }
-  for (let y = 0; y < h; y++) {
-    const gy = Math.floor(y / step), ty = (y % step) / step;
-    for (let x = 0; x < w; x++) {
-      const gx = Math.floor(x / step), tx = (x % step) / step;
-      const i0 = gy * gw + gx;
-      const at = (o: number): number => {
-        const a = lump[i0 + o], b = lump[i0 + o + 1], cc = lump[i0 + o + gw], d = lump[i0 + o + gw + 1];
-        return a + (b - a) * tx + (cc - a) * ty + (a - b - cc + d) * tx * ty;
-      };
-      // slope facing the light (upper left) is bright
-      const slope = (at(gw + 1) - at(0)) * 1.5;
-      const nap = (hash(x + 1, y + 1) - hash(x, y)) * 0.1 + (vnoise(x / 2.6 + 1, y / 2.6 + 1) - vnoise(x / 2.6, y / 2.6)) * 0.26;
-      const tone = (at(0) - 0.8) * 0.1;
-      const k = 1 + slope + nap + tone;
-      const o = (y * w + x) * 4;
-      px[o] = Math.max(0, Math.min(255, br * k));
-      px[o + 1] = Math.max(0, Math.min(255, bg * k));
-      px[o + 2] = Math.max(0, Math.min(255, bb * k));
-      px[o + 3] = 255;
-    }
-  }
-  g.putImageData(img, 0, 0);
-  return c;
+  return tasks;
 }
 
 /** A soft blurred copy of a shape, for big shadows and washes (drawn small, scaled up). */
@@ -445,4 +483,37 @@ export function softShape(w: number, h: number, d: string, fill: string, softnes
   g.imageSmoothingQuality = "high";
   g.drawImage(small, 0, 0, small.width, small.height, 0, 0, w, h);
   return out;
+}
+
+/** A copy of a sprite with a colour multiplied over it (night-time plants), keeping its own outline. */
+export function tinted(sprite: HTMLCanvasElement, color: string): HTMLCanvasElement {
+  const c = canvas(sprite.width, sprite.height);
+  const g = ctxOf(c);
+  g.drawImage(sprite, 0, 0);
+  g.globalCompositeOperation = "multiply";
+  g.fillStyle = color;
+  g.fillRect(0, 0, c.width, c.height);
+  g.globalCompositeOperation = "destination-in";
+  g.drawImage(sprite, 0, 0);
+  return c;
+}
+
+/** A soft glowing ring (a bottle's pool of colour, the lantern's lit jar). */
+export function ringGlow(color: string, r: number, width: number, soft: number): HTMLCanvasElement {
+  const key = `ring|${color}|${r}|${width}|${soft}`;
+  let c = glows.get(key);
+  if (c) return c;
+  const half = Math.ceil(r + width / 2 + soft + 2);
+  c = canvas(half * 2, half * 2);
+  const g = ctxOf(c);
+  const grad = g.createRadialGradient(half, half, Math.max(0, r - width / 2 - soft), half, half, r + width / 2 + soft);
+  const span = width + soft * 2;
+  grad.addColorStop(0, hexA(color, 0));
+  grad.addColorStop(soft / span, hexA(color, 1));
+  grad.addColorStop(1 - soft / span, hexA(color, 1));
+  grad.addColorStop(1, hexA(color, 0));
+  g.fillStyle = grad;
+  g.fillRect(0, 0, half * 2, half * 2);
+  glows.set(key, c);
+  return c;
 }

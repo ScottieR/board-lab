@@ -236,7 +236,7 @@ export function rng(seed: number): () => number {
  */
 export function tonightsGuests(night: number): string[] {
   if (night <= 1) {
-    return ["sprite-tootlebell", "bumble-puffpom", "pixie-tootlebell", "snoozle-glowcap", "moth-snorefern", "hopper-puffpom", "dragonlet-snorefern", "mooncat"];
+    return ["sprite-tootlebell", "bumble-puffpom", "pixie-tootlebell", "snoozle-glowcap", "moth-snorefern", "hopper-puffpom", "sprite-snorefern", "mooncat"];
   }
   const R = rng(night * 7919 + 13);
   const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(R() * xs.length)];

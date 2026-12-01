@@ -439,8 +439,9 @@ export const DOT_STEP = 17;
 const PREFERRED: Record<BedId, number> = { S1: 180, S2: -90, S3: 180, H1: -90, H2: 0, H3: 0 };
 
 /** How much room a mark of radius `r` has at this point (negative: something is in the way). */
-export function clearance(x: number, y: number, r: number, pieces: readonly { x: number; y: number }[], selfBed?: BedId): number {
+export function clearance(x: number, y: number, r: number, pieces: readonly { x: number; y: number }[], selfBed?: BedId, marks: readonly { x: number; y: number; r: number }[] = []): number {
   let c = Math.min(x, y, W - x, H - y) - r - 14;
+  for (const m of marks) c = Math.min(c, Math.hypot(m.x - x, m.y - y) - m.r - r);
   for (const p of pieces) c = Math.min(c, Math.hypot(p.x - x, p.y - y) - 120 - r);
   for (const b of BEDS) if (b.id !== selfBed) c = Math.min(c, Math.hypot(b.x - x, b.y - y) - (BED_R + 22) - r);
   c = Math.min(c, Math.hypot(POND.x - x, POND.y - y) - (POND.r + 24) - r);

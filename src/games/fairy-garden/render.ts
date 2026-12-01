@@ -4,7 +4,7 @@
 
 import type { Layer, VerbInstance } from "../../engine/types";
 import type { World } from "../../engine/world";
-import { bead, canvas, ctxOf, glow, hexA, mix, stamp, type Ctx } from "./art";
+import { bead, canvas, ctxOf, glow, hexA, mix, ringGlow, stamp, tinted, type Ctx } from "./art";
 import frauncesUrl from "./assets/fraunces.woff2?inline";
 import {
   BED_R, BOOK, DISH_SEEDS, FAMILIES, FAMILY_IDS, H, OOPS_IDS, POND, POTIONS, RARE_IDS, SEED_IDS, SPECIES, W,
@@ -13,7 +13,7 @@ import {
 import type { Garden, GardenState, PieceState } from "./garden";
 import { dotPositions, isMoving, isSulking, lightAt, stageOf, type Bed } from "./logic";
 import {
-  C, CUP_PLACES, FONT, PANEL, againIcon, bookBase, bubbleSprite, buildBackground, creatureSprite, cupFill, cupSprite, dropSprite, emptyDot, heartIcon,
+  C, CUP_PLACES, FONT, PANEL, againIcon, bookBase, backgroundBuilder, bubbleSprite, creatureSprite, cupFill, cupSprite, dropSprite, emptyDot, heartIcon,
   hollowSprite, lampIcon, moonDot, panelBase, plantSprite, potionBead, pressedDot, seedSprite, shadeIcon, silhouetteSprite, sunIcon, tokenBody, tokenNose, waterBead,
 } from "./sprites";
 import { tuning } from "./tuning";
@@ -44,6 +44,41 @@ export function gardenView(world: World, garden: Garden): VerbInstance {
     /* the serif fallback is fine */
   }
 
+  // Sprites are made on first use; making tonight's ones ahead of time, one per frame,
+  // keeps a first bloom or a first guest from costing a frame when it happens.
+  const warm: (() => void)[] = [];
+  function queueWarm(): void {
+    for (const seed of SEED_IDS) for (let stage = 0; stage <= 4; stage++) warm.push(() => plantSprite(seed, stage));
+    warm.push(() => cupSprite(), () => waterBead(), () => emptyDot(), () => bubbleSprite(), () => plantSprite("stinkweed", 4));
+    for (const role of ["canA", "canB", "red", "yellow", "blue", "lantern"] as const) warm.push(() => { tokenBody(role); tokenNose(role); });
+    for (const id of [...st.guests, ...SEED_IDS.map(spriteId), ...OOPS_IDS]) {
+      for (const size of [1.7, 1.5, 0.95]) for (const far of [false, true]) warm.push(() => creatureSprite(id, size, far));
+    }
+  }
+  let warmedNight = -1;
+  // The garden floor is lit in small steps, a few milliseconds' worth each frame (see sprites.ts).
+  const builder = backgroundBuilder();
+  const built = { frames: 0, ms: 0, done: false };
+  function work(): void {
+    bg = builder.canvas;
+    if (warmedNight !== st.night) {
+      warmedNight = st.night;
+      queueWarm();
+    }
+    const t0 = performance.now();
+    const queue = builder.tasks.length ? builder.tasks : warm;
+    do queue.shift()?.();
+    while (queue.length && queue === builder.tasks && performance.now() - t0 < 5);
+    if (built.done) return;
+    built.frames++;
+    built.ms += performance.now() - t0;
+    litKey = "";
+    if (!builder.tasks.length) {
+      built.done = true;
+      world.log("art-ready", { frames: built.frames, ms: Math.round(built.ms) });
+    }
+  }
+
   const near = (y: number): boolean => y >= H / 2;
   const dayS = (): number => tuning.dayLength.value * 60;
   const light = (): ReturnType<typeof lightAt> => lightAt(st.clock, dayS());
@@ -60,18 +95,63 @@ export function gardenView(world: World, garden: Garden): VerbInstance {
   }
   function screen(g: Ctx, color: string, x: number, y: number, r: number, alpha: number): void {
     if (alpha <= 0.01) return;
-    g.save();
+    // blitted 1:1 (sizes snap to 10 px), never scaled: big blended draws are what cost frames
+    const s = glow(color, Math.max(20, Math.round(r / 10) * 10));
     g.globalCompositeOperation = "screen";
     g.globalAlpha = clamp(alpha);
-    const s = glow(color, 128);
-    g.drawImage(s, x - r, y - r, r * 2, r * 2);
-    g.restore();
+    g.drawImage(s, Math.round(x - s.width / 2), Math.round(y - s.height / 2));
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = "source-over";
+  }
+
+  // The light of the day is baked into the floor (and into the plants), a step at a
+  // time, instead of blending the whole screen every frame.
+  let lit: HTMLCanvasElement | null = null;
+  let litKey = "";
+  let nightTint = "#ffffff";
+  const dimmed = new Map<HTMLCanvasElement, HTMLCanvasElement>();
+  function floor(): HTMLCanvasElement {
+    if (!bg) return builder.canvas;
+    const L = light();
+    const dark = Math.round(L.dark * 10) / 10, warm = Math.round(L.warm * 6) / 6;
+    const key = `${dark}|${warm}`;
+    if (key === litKey && lit) return lit;
+    litKey = key;
+    dimmed.clear();
+    nightTint = mix("#ffffff", "#3f5092", dark * 0.86);
+    if (!dark && !warm) return (lit = bg);
+    if (!lit || lit === bg) lit = canvas(W, H);
+    const g = ctxOf(lit);
+    g.globalCompositeOperation = "source-over";
+    g.drawImage(bg, 0, 0);
+    if (warm) {
+      g.globalCompositeOperation = "soft-light";
+      g.fillStyle = hexA("#ffb060", 0.22 * warm);
+      g.fillRect(0, 0, W, H);
+    }
+    if (dark) {
+      // twilight: the sun side drops to the shade value, and below it
+      g.globalCompositeOperation = "multiply";
+      g.fillStyle = nightTint;
+      g.fillRect(0, 0, W, H);
+    }
+    return lit;
+  }
+  /** A ground-level sprite in tonight's light. */
+  function inLight(sprite: HTMLCanvasElement): HTMLCanvasElement {
+    if (nightTint === "#ffffff") return sprite;
+    let d = dimmed.get(sprite);
+    if (!d) {
+      d = tinted(sprite, nightTint);
+      dimmed.set(sprite, d);
+    }
+    return d;
   }
 
   // ---------------------------------------------------------------- ground
   function drawGround(g: Ctx): void {
-    bg ??= buildBackground();
-    g.drawImage(bg, 0, 0);
+    work();
+    g.drawImage(floor(), 0, 0);
     const L = light();
     const t = st.time;
     // The pond is the only clock: the sun crosses it, then the moon rises in it.
@@ -101,11 +181,9 @@ export function gardenView(world: World, garden: Garden): VerbInstance {
     if (!st.firstPlanted && !st.toy) drawHint(g);
 
     // cast shadows of the pieces: short in the morning, long by twilight
-    const sh = glow("#101c1c", 110, 0.85);
-    for (const p of pieces()) {
-      g.globalAlpha = 0.5 * (1 - L.dark * 0.6);
-      g.drawImage(sh, p.x - 110 + 10 * L.shadow, p.y - 110 + 14 * L.shadow, 220 + 14 * L.shadow, 220 + 14 * L.shadow);
-    }
+    const sh = glow("#101c1c", 110 + Math.round(L.shadow * 2) * 4, 0.85);
+    g.globalAlpha = 0.5 * (1 - L.dark * 0.6);
+    for (const p of pieces()) g.drawImage(sh, Math.round(p.x - sh.width / 2 + 12 * L.shadow), Math.round(p.y - sh.height / 2 + 16 * L.shadow));
     g.globalAlpha = 1;
 
     st.beds.forEach((bed, i) => drawBed(g, bed, i));
@@ -152,7 +230,7 @@ export function gardenView(world: World, garden: Garden): VerbInstance {
     const t = st.time;
     if (bed.tint && bed.seed) screen(g, bed.tint, bed.x, bed.y, 170, 0.22);
     if ((!bed.seed && !bed.stink) || draggedPlant(bed.id)) {
-      stamp(g, hollowSprite(), bed.x, bed.y);
+      stamp(g, inLight(hollowSprite()), bed.x, bed.y);
       return;
     }
     const thirst = bed.seed ? thirstOf(bed.seed, st.rules.thirstiest) : 1;
@@ -160,12 +238,15 @@ export function gardenView(world: World, garden: Garden): VerbInstance {
     // alive: sway, squash and stretch on each drop, a shake while something rustles inside
     const since = t - (f?.grewAt ?? -9);
     const pop = since < 0.3 ? Math.sin((since / 0.3) * Math.PI) * 0.14 * (1 - since / 0.3) + (since < 0.08 ? -0.06 : 0) : 0;
-    let rot = Math.sin(t * 1.1 + i * 1.7) * rad(1.5) * (1 - st.calm);
+    // idle: a breeze crosses the garden and each plant sways as it passes (and is a plain blit in between)
+    const breeze = (t * 0.16 + i * 0.31) % 1;
+    let rot = breeze < 0.3 ? Math.sin((breeze / 0.3) * TAU) * Math.sin((breeze / 0.3) * Math.PI) * rad(1.8) * (1 - st.calm) : 0;
     let ox = 0, oy = 0, sx = 1 + pop, sy = 1 + pop * 0.6;
+    if (Math.abs(pop) < 0.004) sx = sy = 1;
     if (bed.guest) {
       const hush = st.welcomes.get(bed.id)?.stage === "hush";
-      ox = Math.sin(t * 38 + i) * (hush ? 1.2 : 3);
-      rot += Math.sin(t * 31) * rad(hush ? 0.6 : 1.6);
+      ox = Math.round(Math.sin(t * 38 + i) * (hush ? 1.2 : 3.4));
+      oy = Math.round(Math.cos(t * 29 + i) * (hush ? 0 : 1.6));
     }
     if (isSulking(bed, st.rules)) {
       // it leans toward the light it wants and droops; bent grass points the way
@@ -182,7 +263,7 @@ export function gardenView(world: World, garden: Garden): VerbInstance {
       }
       g.globalAlpha = 1;
     }
-    stamp(g, sprite, bed.x + ox, bed.y + oy, rot, sx, sy);
+    stamp(g, inLight(sprite), bed.x + ox, bed.y + oy, rot, sx, sy);
     if (bed.brim >= 0) {
       // one drop too many, brimming: sip it back before it turns into a puddle
       g.strokeStyle = hexA("#bfeeff", 0.85);
@@ -192,7 +273,7 @@ export function gardenView(world: World, garden: Garden): VerbInstance {
       g.stroke();
     }
     if (bed.bloomed && !bed.stink) {
-      stamp(g, cupSprite(), bed.x + ox, bed.y);
+      stamp(g, inLight(cupSprite()), bed.x + ox, bed.y);
       if (bed.cup.length === 2) {
         const fam = FAMILIES[blend(bed.cup[0], bed.cup[1])];
         const sw = t - (f?.swirlAt ?? -9);
@@ -206,21 +287,6 @@ export function gardenView(world: World, garden: Garden): VerbInstance {
   // ---------------------------------------------------------------- things
   function drawNight(g: Ctx): void {
     const L = light();
-    if (L.warm > 0.01) {
-      g.save();
-      g.globalCompositeOperation = "soft-light";
-      g.fillStyle = hexA("#ffb060", 0.22 * L.warm);
-      g.fillRect(0, 0, W, H);
-      g.restore();
-    }
-    if (L.dark > 0.01) {
-      // twilight: the sun side drops to the shade value, and below it
-      g.save();
-      g.globalCompositeOperation = "multiply";
-      g.fillStyle = mix("#ffffff", "#3a4a8c", L.dark * 0.92);
-      g.fillRect(0, 0, W, H);
-      g.restore();
-    }
     for (const bed of st.beds) {
       const t = st.time;
       if (bed.seed === "glowcap" && bed.bloomed) screen(g, "#b79aff", bed.x, bed.y, 250, 0.5 + L.dark * 0.3);
@@ -228,7 +294,7 @@ export function gardenView(world: World, garden: Garden): VerbInstance {
       if (bed.guest) {
         const col = SPECIES[bed.guest.species].color;
         const pulse = 0.5 + 0.5 * Math.sin(t * 5);
-        screen(g, col, bed.x, bed.y, 230 + pulse * 20, 0.55);
+        screen(g, col, bed.x, bed.y, 240, 0.45 + pulse * 0.15);
         // shake marks
         g.strokeStyle = "rgba(243,234,255,0.95)";
         g.lineWidth = 5;
@@ -271,6 +337,23 @@ export function gardenView(world: World, garden: Garden): VerbInstance {
     return null;
   }
 
+  // A piece's token (body plus the nose that turns with it) is composed once per angle, then blitted.
+  const tokens = new Map<number, { a: number; c: HTMLCanvasElement }>();
+  function token(p: PieceState): HTMLCanvasElement {
+    const a = Math.round(p.a / 2) * 2;
+    let e = tokens.get(p.glyph);
+    if (e && e.a === a) return e.c;
+    e ??= { a, c: canvas(344, 344) };
+    e.a = a;
+    const g = ctxOf(e.c);
+    g.clearRect(0, 0, 344, 344);
+    const nose = tokenNose(p.role!);
+    if (nose) stamp(g, nose, 172, 172, rad(a));
+    stamp(g, tokenBody(p.role!), 172, 172, p.role === "yellow" ? rad(a) : 0);
+    tokens.set(p.glyph, e);
+    return e.c;
+  }
+
   function drawHalos(g: Ctx): void {
     const t = st.time;
     const L = light();
@@ -286,17 +369,12 @@ export function gardenView(world: World, garden: Garden): VerbInstance {
         const col = p.role === "red" ? "#ff6a5c" : p.role === "yellow" ? "#ffd23c" : "#6aa8ff";
         const flash = clamp(1 - (t - p.tickAt) / 0.25);
         // a pool of the potion's own colour; at lights-out it doubles (the bottle itself cannot glow)
-        g.save();
+        const pool = ringGlow(col, 98, 24, 16);
         g.globalCompositeOperation = "screen";
-        g.strokeStyle = hexA(col, clamp((0.34 + L.dark * 0.34 + flash * 0.3) * dim));
-        g.lineWidth = 30;
-        g.beginPath();
-        g.arc(x, y, (98 + breathe) * pop, 0, TAU);
-        g.stroke();
-        g.lineWidth = 46;
-        g.strokeStyle = hexA(col, clamp((0.12 + L.dark * 0.2) * dim));
-        g.stroke();
-        g.restore();
+        g.globalAlpha = clamp((0.42 + L.dark * 0.4 + flash * 0.3) * dim);
+        g.drawImage(pool, Math.round(x - pool.width / 2), Math.round(y - pool.height / 2));
+        g.globalAlpha = 1;
+        g.globalCompositeOperation = "source-over";
         g.strokeStyle = hexA(col, 0.95 * dim);
         g.lineWidth = 4;
         g.beginPath();
@@ -326,14 +404,12 @@ export function gardenView(world: World, garden: Garden): VerbInstance {
         const col = g0 ? SPECIES[g0.species].color : "#ffd98a";
         screen(g, g0 ? col : "#ffcc66", x, y, 230, 0.55 + L.dark * 0.3 + (hush ? 0.15 : 0));
         // the jar's clear ring (69..95 px) is where the screen shines up through the real lantern
-        g.save();
+        const jar = ringGlow(col, 82, 20, 4);
         g.globalCompositeOperation = "screen";
-        g.strokeStyle = hexA(col, g0 ? 0.95 : 0.5 + 0.12 * Math.sin((t * TAU) / 4));
-        g.lineWidth = 26;
-        g.beginPath();
-        g.arc(x, y, 82, 0, TAU);
-        g.stroke();
-        g.restore();
+        g.globalAlpha = g0 ? 0.95 : 0.5 + 0.12 * Math.sin((t * TAU) / 4);
+        g.drawImage(jar, Math.round(x - jar.width / 2), Math.round(y - jar.height / 2));
+        g.globalAlpha = 1;
+        g.globalCompositeOperation = "source-over";
         if (g0) {
           // colour and motion, not a picture: a bright blob circles at half a turn a second
           const a = t * Math.PI;
@@ -358,11 +434,7 @@ export function gardenView(world: World, garden: Garden): VerbInstance {
         }
       }
       // the piece's own token (a real topper hides it)
-      if (p.role) {
-        const nose = tokenNose(p.role);
-        if (nose) stamp(g, nose, p.x, p.y, rad(p.a));
-        stamp(g, tokenBody(p.role), p.x, p.y, p.role === "yellow" ? rad(p.a) : 0);
-      }
+      if (p.role) stamp(g, token(p), p.x, p.y);
     }
   }
 
@@ -387,11 +459,16 @@ export function gardenView(world: World, garden: Garden): VerbInstance {
     }
   }
 
-  function drawCreature(g: Ctx, id: string, x: number, y: number, scale: number, far: boolean, twins = false, alpha = 1): void {
+  /**
+   * A creature about `size` x 56 px tall. `anim` scales it for a moment (pops, hops into the jar);
+   * at rest it is a plain 1:1 blit of a sprite made at that size, because scaled draws are slow.
+   */
+  function drawCreature(g: Ctx, id: string, x: number, y: number, size: number, far: boolean, twins = false, alpha = 1, anim = 1): void {
     const bob = Math.sin(st.time * 2.6 + x * 0.01) * 3 * (1 - st.calm);
+    const sprite = creatureSprite(id, size, far);
     g.globalAlpha = alpha;
-    if (twins) stamp(g, creatureSprite(id, 2, far), x + 46 * scale, y + bob * -1 + 8, 0, scale * 0.42);
-    stamp(g, creatureSprite(id, 2, far), x, y + bob, 0, scale * 0.5);
+    if (twins) stamp(g, creatureSprite(id, Math.round(size * 8) / 10, far), x + 46 * size, y - bob + 8, 0, anim);
+    stamp(g, sprite, x, y + bob, 0, Math.abs(anim - 1) < 0.01 ? 1 : anim);
     g.globalAlpha = 1;
   }
 
@@ -407,19 +484,21 @@ export function gardenView(world: World, garden: Garden): VerbInstance {
         const p = clamp(w.progress / w.hold);
         const duck = t - w.duckAt;
         // eyes first, in the petals; then the head. Any wobble and it ducks.
-        const peek = duck < 0.2 ? 1 - duck / 0.2 : clamp((p - 0.12) * 3);
-        const eyeA = duck < 0.2 ? 1 - duck / 0.2 : clamp(p * 8 + 0.4);
+        // (it is always half out and watching: a wobble makes it duck right down, then it peeps again)
+        const up = clamp((duck - 0.2) / 0.35);
+        const peek = duck < 0.2 ? 0.45 * (1 - duck / 0.2) : (0.45 + 0.55 * clamp((p - 0.1) * 1.4)) * (duck < 0.55 ? up : 1);
+        const eyeA = duck < 0.2 ? 1 - duck / 0.2 : 1;
         const look = st.pieces.get(w.lookAt);
         const la = look && t - (look.still?.movedAt ?? -9) < 1.2 ? Math.atan2(look.y - hy, look.x - hx) : Math.PI / 2;
         for (const ex of [-9, 9]) {
           g.fillStyle = hexA("#ffffff", eyeA);
-          g.beginPath(); g.arc(hx + ex, hy - 10, 6, 0, TAU); g.fill();
+          g.beginPath(); g.arc(hx + ex, hy - 10, 7.5, 0, TAU); g.fill();
           g.fillStyle = hexA("#16101f", eyeA);
-          g.beginPath(); g.arc(hx + ex + Math.cos(la) * 2.4, hy - 10 + Math.sin(la) * 2.4, 3.2, 0, TAU); g.fill();
+          g.beginPath(); g.arc(hx + ex + Math.cos(la) * 3, hy - 10 + Math.sin(la) * 3, 4, 0, TAU); g.fill();
         }
         if (peek > 0.02) {
           screen(g, C.glow, hx, hy, 80, 0.5 * peek);
-          drawCreature(g, id, hx, hy + (1 - peek) * 18, 1.7 * (0.5 + 0.5 * peek), false, false, peek);
+          drawCreature(g, id, hx, hy + (1 - peek) * 22, 1.7, false, false, clamp(peek * 2.2), 0.55 + 0.45 * peek);
         }
       } else if (w.stage === "out") {
         // out it comes, and it looks at each long edge in turn
@@ -428,18 +507,18 @@ export function gardenView(world: World, garden: Garden): VerbInstance {
         const far = k > 0.35 && k < 0.7;
         const hop = Math.abs(Math.sin(k * Math.PI * 3)) * 10;
         screen(g, C.glow, hx, hy, 84, 0.7);
-        drawCreature(g, id, hx, hy - hop, 1.7 * outBack(clamp(w.t / 0.3)), far, guest.twins);
+        drawCreature(g, id, hx, hy - hop, 1.7, far, guest.twins, 1, outBack(clamp(w.t / 0.3)));
       } else {
         const l = pieces().find((p) => p.role === "lantern");
         const k = clamp(w.t / 0.5);
         const tx = l ? l.x : hx, ty = l ? l.y : hy;
-        drawCreature(g, id, hx + (tx - hx) * k, hy + (ty - hy) * k - Math.sin(k * Math.PI) * 50, 1.7 - 1.0 * k, false, false, 1 - k * 0.3);
+        drawCreature(g, id, hx + (tx - hx) * k, hy + (ty - hy) * k - Math.sin(k * Math.PI) * 50, 1.7, false, false, 1 - k * 0.3, 1 - 0.6 * k);
       }
     }
     for (const c of st.loose) {
       screen(g, SPECIES[c.guest.species].color, c.x, c.y, 90, 0.6);
       beads(g, c.x, c.y, 62, 10, C.glow, 3, 0.8, t * 0.8);
-      drawCreature(g, c.guest.species, c.x, c.y, 1.6 * outBack(clamp((t - c.born) / 0.3)), !near(c.y), c.guest.twins);
+      drawCreature(g, c.guest.species, c.x, c.y, 1.6, !near(c.y), c.guest.twins, 1, outBack(clamp((t - c.born) / 0.3)));
     }
   }
 
@@ -471,7 +550,7 @@ export function gardenView(world: World, garden: Garden): VerbInstance {
     const s = carriedSpot(l);
     screen(g, col, s.x, s.y, 84, 0.6);
     beads(g, s.x, s.y, 60, 12, col, 3, 0.9, -t * 0.6);
-    drawCreature(g, g0.species, s.x, s.y, 1.5 * outBack(clamp((t - st.lantern.gotAt) / 0.3)), s.far, g0.twins);
+    drawCreature(g, g0.species, s.x, s.y, 1.5, s.far, g0.twins, 1, outBack(clamp((t - st.lantern.gotAt) / 0.3)));
     // resting on the pad: a ring fills clockwise, then the creature tumbles out
     if (st.lantern.restT > 0) {
       g.strokeStyle = hexA(C.glow, 0.95);
@@ -531,9 +610,10 @@ export function gardenView(world: World, garden: Garden): VerbInstance {
     const wish = w.wish;
     if (wish.kind === "water") {
       const n = Math.min(4, wish.drops);
-      for (let i = 0; i < n; i++) stamp(g, waterBead(), (i - (n - 1) / 2) * 17, 0, 0, 0.5);
+      const k = n <= 1 ? 1 : n === 2 ? 0.8 : 0.6;
+      for (let i = 0; i < n; i++) stamp(g, dropSprite(C.water), (i - (n - 1) / 2) * 30 * k, 3, Math.PI / 2, k);
     } else if (wish.kind === "light") stamp(g, wish.want === "sun" ? sunIcon() : shadeIcon(), 0, 0);
-    else if (wish.kind === "potion") stamp(g, potionBead(wish.potion, 15), 0, 0);
+    else if (wish.kind === "potion") stamp(g, potionBead(wish.potion, 19), 0, 0);
     else stamp(g, heartIcon(), 0, 0, 0, 0.8);
     g.restore();
   }
@@ -571,7 +651,7 @@ export function gardenView(world: World, garden: Garden): VerbInstance {
       g.save();
       g.translate(x, y);
       g.rotate(k * TAU * (a.side === 2 ? -1 : 1));
-      drawCreature(g, a.guest.species, 0, 0, 1.5 - 0.7 * k, a.side === 2, false);
+      drawCreature(g, a.guest.species, 0, 0, 1.5, a.side === 2, false, 1, 1 - 0.45 * k);
       g.restore();
     }
   }
@@ -670,7 +750,11 @@ export function gardenView(world: World, garden: Garden): VerbInstance {
       rebuildBooks();
     }
     const t = st.time;
-    g.drawImage(books!, 0, 0);
+    for (const far of [false, true]) {
+      const top = st.page[far ? 1 : 0] ? BOOK.y - 30 - PANEL.gap - PANEL.h : BOOK.y - 30;
+      const y = far ? 0 : top, h = H - top;
+      g.drawImage(books!, 590, y, 740, h, 590, y, 740, h);
+    }
     // arriving: a dotted amber ring pulses once a second round the place of whoever is rustling
     const hot = new Set<string>(st.beds.map((b) => b.guest?.species).filter(Boolean) as string[]);
     if (st.lantern.carrying) hot.add(st.lantern.carrying.species);
