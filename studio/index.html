@@ -122,6 +122,11 @@ details.more summary { cursor: pointer; font: 600 15px var(--f); color: var(--so
 .playrow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .playlink { font: 800 15px var(--f); color: var(--ink); background: var(--yellow); padding: 9px 16px; border-radius: 999px; text-decoration: none; }
 .sug { color: var(--soft); margin: 10px 0 0; }
+.lock { position: fixed; inset: 0; z-index: 20; background: rgba(23,26,46,.92); display: grid; place-items: center; padding: 16px; }
+.lock form { background: var(--white); color: var(--ink); border-radius: 24px; padding: 26px; width: min(100%, 360px); display: grid; gap: 12px; }
+.lock b { font: 800 24px var(--f); } .lock p { margin: 0; color: #5a6080; }
+.lock input { font: 600 20px var(--f); padding: 12px 14px; border-radius: 12px; border: 2px solid #c9cde0; color: var(--ink); background: #fff; }
+.lock .err { color: #c0392b; }
 
 @media (max-width: 860px) {
   .stage { grid-template-columns: minmax(0, 1fr); }
@@ -188,7 +193,10 @@ const DESIGNERS = {
     focus: "A family game for ages 5, 7 and 10 plus parents: one clear equalizer so everyone matters, depth for the 10-year-old, an important job for the 5-year-old." },
 };
 const OUR_PIECES = "Board Arcade (8 chunky pieces that come with the console); Board Bases (6 plain bases — we 3D-print our own toppers on them); fingers (anyone can play with a finger)";
-const PLAYER_URL = "https://claude.ai/artifact/5oiMpigKpBw9vJjwd52c2o";
+// The Studio runs in two places: as a Claude artifact (Hoot, saving and sign-in come from Claude)
+// and on our own website (the same things come from /api, behind the family code).
+const WEB = typeof window !== "undefined" && !window.claude && /^https?:$/.test(location.protocol);
+const PLAYER_URL = WEB ? "/play/" : "https://claude.ai/artifact/5oiMpigKpBw9vJjwd52c2o";
 const STARTERS = [
   { id: "night-lights", t: "Night Lights", p: "Turn your lantern to find critters hiding in the dark garden.", s: "play", pal: ["#1d3b33", "#ffd166", "#7bdff2", "#fff1a8"], motif: "beams" },
   { id: "peek-park", t: "Peek Park", p: "Slide a magnifying glass to spot the wanted characters first.", s: "play", pal: ["#6f9b4f", "#ef6f6c", "#5b8def", "#fff4c2"], motif: "lens" },
@@ -235,7 +243,9 @@ let pen = 0, erasing = false, pageIx = 0, undoStack = [], drawingNow = false, pe
 const newPage = () => ({ id: "p" + Date.now().toString(36), at: Date.now(), strokes: [], notes: [], read: true });
 const curPage = () => { if (!design) design = {}; if (!Array.isArray(design.pages) || !design.pages.length) design.pages = [newPage()]; pageIx = Math.min(pageIx, design.pages.length - 1); return design.pages[pageIx]; };
 const hasInk = (d) => !!(d && Array.isArray(d.pages) && d.pages.some((p) => p.strokes && p.strokes.length));
-const leanDesign = (d) => { if (!d) return {}; const { pages, review, ...lean } = d; return lean; };
+const leanDesign = (d) => { if (!d) return {}; const { pages, review, ...lean } = d;
+  if (Array.isArray(lean.characters)) lean.characters = lean.characters.map((c) => { if (!c) return c; const { art, ...rest } = c; return rest; });
+  return lean; };
 const CHECK_NAMES = { verb: "One clear move", turns: "No waiting", failure: "Funny fails", learning: "Learning in the move", ethics: "Fair and kind", ages: "Big and little" };
 const FILLABLE = ["hook", "equalizer", "learning", "ending", "littlestRole", "toyMode", "twist"];
 let criticSeq = 0, turnsSinceNudge = 9;
@@ -362,7 +372,7 @@ async function lookNow() {
   if (!who) { quiet("note", "First tap your name at the top."); return; }
   const pg = curPage();
   if (!pg.strokes.length) { quiet("note", "Draw something first, then show Hoot."); return; }
-  if (!sample) { quiet("note", "Hoot can only look when this page is open in Claude."); return; }
+  if (!sample) { quiet("note", "Hoot isn't connected here yet."); return; }
   if (!canSee) { quiet("note", "Hoot can't see drawings here yet. Tell Hoot about it instead."); return; }
   addMsg("kid", "Look at my drawing!");
   turns.push({ role: "kid", text: "Look at my drawing!" });
@@ -378,12 +388,14 @@ async function pageImage(pg) {
 function mergeDesign(patch) {
   const pages = design && design.pages, review = design && design.review, finalized = design && design.finalized;
   const keep = [...new Set([...((design && design.mustKeep) || []), ...(Array.isArray(patch.mustKeep) ? patch.mustKeep : [])].map(String))].slice(0, 12);
+  const art = new Map(((design && design.characters) || []).filter((c) => c && c.art).map((c) => [c.name, c.art]));
   design = { ...(design || {}), ...patch, mustKeep: keep };
+  if (art.size && Array.isArray(design.characters)) for (const c of design.characters) if (c && art.has(c.name)) c.art = art.get(c.name);
   if (pages) design.pages = pages; if (review) design.review = review; if (finalized) design.finalized = true;
 }
 function safeRender() { if (drawingNow) pendingRender = true; else renderGame(); }
 async function ask(text, mode, image) {
-  if (!sample) { quiet("note", "Hoot can only talk when this page is open in Claude."); return; }
+  if (!sample) { quiet("note", WEB ? "Hoot isn't connected yet. A grown-up needs to finish setting up the website." : "Hoot can only talk when this page is open in Claude."); return; }
   busy = true; setBusy(); thinking(true);
   try {
     const opts = { modelTier: mode === "amp" || image ? "default" : "quick", cache: false };
@@ -402,7 +414,7 @@ async function ask(text, mode, image) {
       addMsg("hoot", reply, Array.isArray(out.choices) ? out.choices.slice(0, 4) : []);
       if (out.readyToBuild && design && !design.finalized) { design.finalized = true; sceneView = null;
         quiet("note", "This one is ready. Tap “Build it!” when you like it."); }
-      safeRender(); await save();
+      safeRender(); await save(); wantArt();
       if (mode !== "amp") critique();
     }
   } catch (e) {
@@ -593,6 +605,9 @@ function boardSVG(d) {
     const [x, y] = CSPOT[i], col = i % 2 ? pal[1] : pal[2];
     g += disc(x, y, 0, 1.9, "url(#dglow)");
     const [cx, cy] = iso(x, y, 0);
+    if (c && typeof c.art === "string" && /^https:\/\//.test(c.art)) { const id = "ca" + i;
+      items.push({ k: x + y, s: `<ellipse cx="${cx}" cy="${cy}" rx="24" ry="10" fill="rgba(0,0,0,.35)"/><clipPath id="${id}"><circle cx="${cx}" cy="${cy - 40}" r="36"/></clipPath><circle cx="${cx}" cy="${cy - 40}" r="39" fill="#fff"/><image href="${esc(c.art)}" x="${cx - 36}" y="${cy - 76}" width="72" height="72" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/>` + label(x, y, c.name) });
+      return; }
     items.push({ k: x + y, s: `<ellipse cx="${cx}" cy="${cy}" rx="13" ry="6" fill="rgba(0,0,0,.3)"/><path d="M${cx - 11} ${cy - 2} q0 -30 11 -30 q11 0 11 30 Z" fill="${col}"/><circle cx="${cx}" cy="${cy - 38}" r="10" fill="#ffe7cf"/><circle cx="${cx - 3.5}" cy="${cy - 39}" r="1.6" fill="#171a2e"/><circle cx="${cx + 3.5}" cy="${cy - 39}" r="1.6" fill="#171a2e"/>` + label(x, y, c && c.name) });
   });
   (titled && Array.isArray(d.pieces) ? d.pieces : []).slice(0, 8).forEach((p, i) => {
@@ -728,7 +743,7 @@ function renderStarters() {
 function renderShelf() {
   const el = $("#view-shelf");
   const empty = (t) => { el.innerHTML = `<div><h3>Our shelf</h3><p class="sub">${t}</p></div>`; };
-  if (!db) return empty("Saved games appear here when this page is open in Claude.");
+  if (!db) return empty("Saving isn't connected here yet.");
   if (shelfRows === undefined) return empty("Looking on the shelf…");
   const boxes = shelfRows.filter((r) => r.status && r.status !== "drafting");
   if (!boxes.length) return empty("Nothing here yet. Every idea is kept in your notebook; tap “Build it!” on one and the workshop turns it into a real Board game, with pieces you can 3D-print.");
@@ -745,7 +760,7 @@ function renderBooks() {
   const title = owner === "grownup" ? "The grown-ups' notebook" : DESIGNERS[owner].name + "'s notebook";
   const head = `<div class="who" role="group" aria-label="Whose notebook?">${pegs}</div>`;
   if (!db || shelfRows === undefined) {
-    el.innerHTML = head + `<div><h3>${esc(title)}</h3><p class="sub">${db ? "Opening the notebook…" : "Notebooks appear when this page is open in Claude."}</p></div>`;
+    el.innerHTML = head + `<div><h3>${esc(title)}</h3><p class="sub">${db ? "Opening the notebook…" : "Saving isn't connected here yet."}</p></div>`;
   } else {
     const mine = shelfRows.filter((r) => (r.who || "grownup") === owner);
     el.innerHTML = head + `<div><h3>${esc(title)}</h3>
@@ -831,12 +846,76 @@ $("#tab-books").onclick = () => selectTab("books");
 $("#compose").addEventListener("submit", (e) => { e.preventDefault(); const t = $("#say").value; $("#say").value = ""; send(t); });
 $("#say").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#compose").requestSubmit(); } });
 
+// ---------------------------------------------------------------- our own website
+// One helper for every call. A 401 means the family code is needed: ask once, then retry.
+let unlocking = null;
+async function api(path, opts = {}) {
+  const go = () => fetch(path, { method: opts.method || "GET", credentials: "same-origin",
+    headers: opts.body ? { "content-type": "application/json" } : undefined, body: opts.body ? JSON.stringify(opts.body) : undefined });
+  let res = await go();
+  if (res.status === 401) { await (unlocking ??= askCode().finally(() => (unlocking = null))); res = await go(); }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(data.message || data.error || "request failed"), { code: data.error, status: res.status });
+  return data;
+}
+function askCode() {
+  return new Promise((done) => {
+    const w = document.createElement("div"); w.className = "lock";
+    w.innerHTML = `<form><b>Family code</b><p>Ask a grown-up for the secret word.</p><input id="code" type="password" autocomplete="current-password" aria-label="Family code"><button class="btn" type="submit">Open</button><p class="err" hidden>Not quite. Try again.</p></form>`;
+    document.body.appendChild(w); w.querySelector("input").focus();
+    w.querySelector("form").onsubmit = async (e) => {
+      e.preventDefault();
+      const r = await fetch("/api/login", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: w.querySelector("input").value }) }).catch(() => null);
+      if (r && r.ok) { w.remove(); done(); }
+      else { const er = w.querySelector(".err"); er.hidden = false; if (r && r.status === 503) er.textContent = "The website isn't set up yet (no family code)."; }
+    };
+  });
+}
+const b64 = (blob) => new Promise((res) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.readAsDataURL(blob); });
+let health = {};
+async function webBackend() {
+  try { health = await (await fetch("/api/health")).json(); } catch { return false; }
+  await api("/api/login").catch(() => {});          // asks for the family code if this browser doesn't have it yet
+  if (health.hoot) {
+    sample = async () => ({});
+    sample.limits = async () => ({ images: true });
+    sample.json = async (prompt, opts = {}) => api("/api/hoot", { method: "POST", body: { prompt, tier: opts.modelTier, images: await Promise.all((opts.images || []).map(b64)) } });
+  }
+  if (health.storage) {
+    let fn = null;
+    const pull = async () => { try { const rows = await api("/api/designs"); if (fn) fn({ docs: rows.map((r) => ({ id: r.id, data: () => r.data })) }); } catch { if (fn && shelfRows === undefined) fn({ docs: [] }); } };
+    const coll = { orderBy: () => coll, limit: () => coll, onSnapshot(f) { fn = f; pull(); setInterval(pull, 30000); },
+      doc: (id) => ({ set: async (d) => { await api("/api/designs", { method: "PUT", body: { id, data: d } }); pull(); } }) };
+    db = { collection: () => coll };
+  }
+  return true;
+}
+// Drawings become finished figures: each character Hoot found gets one polished 2.5D picture (website only).
+const artBusy = new Set();
+async function wantArt() {
+  if (!WEB || !health.art || !health.images || !design || !design.title || !designId) return;
+  const d = design, id = designId, sketchPg = (d.pages || []).filter((p) => p.strokes && p.strokes.length).pop();
+  for (const c of (d.characters || []).slice(0, 4)) {
+    const key = id + "/" + c.name;
+    if (!c || !c.name || c.art || artBusy.has(key)) continue;
+    artBusy.add(key);
+    try {
+      const img = sketchPg ? await pageImage(sketchPg) : null;
+      const out = await api("/api/art", { method: "POST", body: { designId: id, name: c.name, role: c.role, look: c.look, world: d.world, palette: d.palette, sketch: img ? await b64(img.blob) : undefined } });
+      const cur = design && designId === id ? (design.characters || []).find((x) => x && x.name === c.name) : null;
+      if (cur && out.url) { cur.art = out.url; safeRender(); save(); }
+    } catch (e) { if (e.code === "rate_limited" || e.code === "not_configured") break; }
+    finally { artBusy.delete(key); }
+  }
+}
+
 // ---------------------------------------------------------------- boot
 greet();
 renderGame();
 (async () => {
-  if (!window.claude) return;
-  [sample, db, user] = await Promise.all([claude.use("sample"), claude.use("db"), claude.use("user")]);
+  if (WEB) { if (!(await webBackend())) return; }
+  else if (!window.claude) return;
+  else [sample, db, user] = await Promise.all([claude.use("sample"), claude.use("db"), claude.use("user")]);
   if (sample && sample.limits) sample.limits().then((l) => { canSee = !!(l && l.images); }).catch(() => {});
   if (!db) return;
   const timer = setTimeout(() => { shelfRows = []; if (!$("#view-shelf").hidden) renderShelf(); }, 10000);
