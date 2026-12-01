@@ -56,12 +56,12 @@ button:disabled { opacity: .45; cursor: default; }
 .btn.text { background: none; color: var(--soft); font-weight: 600; padding-inline: 8px; }
 
 /* Hoot and the Board */
-.table { min-width: 0; display: grid; gap: 6px; }
+.table { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .bubble { position: relative; background: var(--white); color: var(--ink); border-radius: 22px; padding: 18px 20px 16px; margin: 0 0 14px auto; width: min(100%, 460px); }
 .bubble::after { content: ""; position: absolute; right: 64px; bottom: -15px; border: 15px solid transparent; border-top-color: var(--white); border-bottom: 0; border-left-width: 6px; }
 .bubble p { margin: 0; font: 600 20px/1.28 var(--f); text-wrap: pretty; }
 .bubble .note { font: 500 14px/1.35 var(--f); color: #5a6080; margin-top: 8px; }
-.bubble .you { font: 600 13px var(--f); color: #7a80a0; margin: 0 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bubble .you { max-width: 100%; font: 600 13px var(--f); color: #7a80a0; margin: 0 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bubble .ack { font: 600 15px/1.35 var(--f); color: #3a4070; background: #eef0f8; border-radius: 12px; padding: 8px 12px; margin-top: 10px; }
 .bubble .ack .dots { display: inline-flex; }
 .ideacard { margin-top: 12px; padding: 10px 14px 12px; border: 2px solid var(--yellow); border-radius: 16px; }
@@ -99,6 +99,11 @@ button:disabled { opacity: .45; cursor: default; }
 .pchip b { font: 800 15px var(--f); } .pchip small { color: var(--soft); font-size: 13px; }
 .decided { margin-top: 14px; }
 .decided ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.dchip { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+.dchip.add { opacity: .75; }
+.decided .cap small { font-weight: 500; opacity: .7; text-transform: none; letter-spacing: 0; }
+.dedit { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.dedit input { flex: 1 1 260px; min-width: 0; font: 600 16px var(--f); padding: 10px 16px; border-radius: 999px; border: 0; background: var(--white); color: var(--ink); min-height: 44px; }
 .decided li { font: 600 14px/1.3 var(--f); padding: 6px 12px; border-radius: 999px; background: rgba(255,255,255,.12); color: #fff; }
 details.more summary { cursor: pointer; font: 600 15px var(--f); color: var(--soft); min-height: 32px; }
 .rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 28px; margin-top: 14px; }
@@ -263,6 +268,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 // ---------------------------------------------------------------- Hoot's bubble
 // Hoot says one thing at a time, in one bubble above the Board. Everything said is also kept
 // in a transcript ("Earlier") for grown-ups and for reopening an idea.
+let decEdit = null;
 let bub = { text: "", choices: [], onPick: null, note: "", you: "", thinking: false, idea: null, ack: "", card: null }, logOpen = false;
 function addMsg(role, text, choices, onPick) {
   const div = document.createElement("div");
@@ -342,7 +348,8 @@ ${image ? `THE DRAWING: the attached image is ${d.name}'s drawing from sketchboo
 ` : ""}The kid's must-keep ideas (never drop or change these): ${JSON.stringify((design && design.mustKeep) || [])}
 
 Decisions the kid has already made (CLOSED: never ask about any of these again, in any wording, and never offer them back as choices): ${JSON.stringify((design && design.decided) || [])}
-Everything the kid has told you so far (also closed): ${JSON.stringify(told)}
+Decisions the kid took back (open again, and never add them back to decided unless the kid chooses them again): ${JSON.stringify(((design && design.removed) || []).slice(-8))}
+Everything the kid has told you so far (also closed, except what they took back): ${JSON.stringify(told)}
 
 Current design (JSON, may be empty): ${JSON.stringify(leanDesign(design))}
 
@@ -410,7 +417,7 @@ function mergeDesign(patch) {
   const pages = design && design.pages, review = design && design.review, finalized = design && design.finalized;
   const keep = [...new Set([...((design && design.mustKeep) || []), ...(Array.isArray(patch.mustKeep) ? patch.mustKeep : [])].map(String))].slice(0, 12);
   const art = new Map(((design && design.characters) || []).filter((c) => c && c.art).map((c) => [c.name, c.art]));
-  const decided = [...new Set([...((design && design.decided) || []), ...(Array.isArray(patch.decided) ? patch.decided : [])].map((x) => String(x).slice(0, 90)))].slice(-30);
+  const decided = [...new Set([...((design && design.decided) || []), ...(Array.isArray(patch.decided) ? patch.decided : [])].map((x) => String(x).slice(0, 90)))].filter((x) => !((design && design.removed) || []).includes(x)).slice(-30);
   design = { ...(design || {}), ...patch, mustKeep: keep, decided };
   if (art.size && Array.isArray(design.characters)) for (const c of design.characters) if (c && art.has(c.name)) c.art = art.get(c.name);
   if (pages) design.pages = pages; if (review) design.review = review; if (finalized) design.finalized = true;
@@ -699,7 +706,8 @@ function renderGame() {
     ${d.pitch ? `<p class="hint" style="color:#fff;font:600 19px/1.3 var(--f)">${esc(d.pitch)}</p>` : ""}
     <div class="facts">${fact("You do", d.coreVerb)}${fact("To win", d.howToWin)}${fact("Fair for everyone", d.equalizer || d.littlestRole)}</div>
     ${pieces.length ? `<div class="piecesrow">${pieces.map((p, i) => `<span class="pchip" title="${esc(p.topper ? "3D print: " + p.topper : "")}"><i style="--c:${tok[i % tok.length]}"></i><span><b>${esc(p.role)}</b> <small>${esc(p.count ? p.count + " × " : "")}${esc(p.piece || "")}${p.how ? " · " + esc(p.how) : ""}${p.click ? " · click: " + esc(p.click) : ""}</small></span></span>`).join("")}</div>` : ""}
-    ${Array.isArray(d.decided) && d.decided.length ? `<div class="decided"><span class="cap">Decided so far</span><ul>${d.decided.slice(-12).map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
+    ${(Array.isArray(d.decided) && d.decided.length) || decEdit !== null ? `<div class="decided"><span class="cap">Decided so far <small>(tap one to change it)</small></span><ul>${(d.decided || []).map((x, k) => decEdit === k ? "" : `<li><button type="button" class="dchip" data-di="${k}">${esc(x)}</button></li>`).join("")}${decEdit === null ? `<li><button type="button" class="dchip add" data-di="new">+ Add</button></li>` : ""}</ul>
+      ${decEdit !== null ? `<form class="dedit" id="dedit"><input id="dtext" maxlength="90" value="${esc(decEdit >= 0 ? d.decided[decEdit] : "")}" placeholder="Add a detail, or something you decided" aria-label="Decision"><button class="btn" type="submit">Save</button>${decEdit >= 0 ? `<button class="btn ghost" type="button" id="drem">Remove</button>` : ""}<button class="btn text" type="button" id="dcan">Cancel</button></form>` : ""}</div>` : ""}
     <details class="more"><summary>All the rules</summary>
       <div class="rules">${rule("How it goes", d.howToPlay)}${rule("Every round", d.twist)}${rule("Youngest player", d.littlestRole)}${rule("Why you'll play again", d.hook)}
         ${rule("You'll get better at", d.learning)}${rule("How it ends", d.ending)}${rule("Just playing", d.toyMode)}${rule("The magic moment", d.magicMoment)}
@@ -715,6 +723,16 @@ function renderGame() {
       <span class="tag">${esc(statusTag(status))}</span>
     </div></div>`;
   knobs.forEach((k, i) => wireKnob($("#knob" + i), i));
+  document.querySelectorAll(".dchip").forEach((b) => (b.onclick = () => { decEdit = b.dataset.di === "new" ? -1 : +b.dataset.di; renderGame(); const t = $("#dtext"); if (t) { t.focus(); t.select(); } }));
+  if ($("#dedit")) {
+    const done = () => { decEdit = null; renderGame(); };
+    $("#dcan").onclick = done;
+    $("#dedit").onsubmit = (e) => { e.preventDefault(); const v = $("#dtext").value.trim().slice(0, 90), list = (design.decided = (design.decided || []).slice());
+      if (decEdit >= 0) { if (v && v !== list[decEdit]) { (design.removed = design.removed || []).push(list[decEdit]); list[decEdit] = v; } else if (!v) { (design.removed = design.removed || []).push(list[decEdit]); list.splice(decEdit, 1); } }
+      else if (v) list.push(v);
+      done(); save(); };
+    if ($("#drem")) $("#drem").onclick = () => { const list = design.decided.slice(); (design.removed = design.removed || []).push(list[decEdit]); list.splice(decEdit, 1); design.decided = list; done(); save(); };
+  }
   $("#build").onclick = build;
   $("#amp").onclick = () => { if (!busy && who) { addMsg("kid", "Make it amazing!"); turns.push({ role: "kid", text: "Make it amazing!" }); ask("Make it amazing!", "amp"); } };
   $("#fresh").onclick = () => fresh();
@@ -835,7 +853,7 @@ async function build() {
   quiet("note", "The workshop writes the full rules, the printable pieces and the code, and tests it.");
 }
 function fresh(silent) {
-  pageIx = 0; undoStack = []; criticSeq++;
+  pageIx = 0; undoStack = []; criticSeq++; decEdit = null;
   design = null; turns = []; designId = null; status = "drafting";
   $("#log").innerHTML = ""; bub = { text: "", choices: [], onPick: null, note: "", you: "", thinking: false, idea: null, ack: "", card: null };
   if (silent !== true) greet();
