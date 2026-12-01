@@ -826,7 +826,11 @@ function pickWho(id, silent) {
 function greet() {
   $("#log").innerHTML = ""; bub.you = "";
   const n = DESIGNERS[who]?.name;
-  if (!n) { addMsg("hoot", "Hi! I'm Hoot. Who's making a game today? Tap your name."); return; }
+  if (!n) {
+    const ids = ["jack", "hastings", "brooks", "grownup"], names = ["Jack", "Hastings", "Brooks", "Grown-up"];
+    addMsg("hoot", "Hi! I'm Hoot. Who's making a game today?", names.map((label) => ({ label })), (c, i) => pickWho(ids[i]));
+    return;
+  }
   addMsg("hoot", `Hi${who === "grownup" ? "" : " " + n}! Draw your idea on the paper, or tell me: what should the game be about?`,
     [{ emoji: "🧪", label: "Potions" }, { emoji: "🐉", label: "Dragons" }, { emoji: "🍬", label: "Candy" }, { emoji: "🧚", label: "Fairies" }]);
 }
