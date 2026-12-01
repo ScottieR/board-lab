@@ -120,14 +120,14 @@ export const BEDS = {
 export const BED_R = 122;
 export const PIECES = {
   canA: { x: 706, y: 772, a: 22, kind: "canA" }, // pouring: nose has turned past the bed
-  canB: { x: 1748, y: 300, a: 172, kind: "canB" },
+  canB: { x: 1764, y: 304, a: 172, kind: "canB" },
   red: { x: 1092, y: 338, a: 58, kind: "red" },
-  yellow: { x: 604, y: 292, a: 168, kind: "yellow" },
-  blue: { x: 1432, y: 548, a: 182, kind: "blue" },
+  yellow: { x: 618, y: 304, a: 165, kind: "yellow" },
+  blue: { x: 1450, y: 545, a: 184, kind: "blue" },
   lantern: { x: 1226, y: 770, a: 0, kind: "lantern" },
 };
 export const BOOK = { x: 640, y: 932, w: 640, h: 134 }; // bottom copy; top copy is the scene rotated 180
-export const PAD = { x: 512, y: 966, r: 112 }; // lantern landing pad beside the book
+export const PAD = { x: 520, y: 972, r: 100 }; // lantern landing pad beside the book
 export const TRAY = { x: 66, y: 540 }; // seed dish at the left short edge (mirrored right)
 export const POND = { x: 960, y: 540, r: 58 };
 

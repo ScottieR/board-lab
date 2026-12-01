@@ -1,275 +1,178 @@
 <title>Board Lab Studio</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Atkinson+Hyperlegible:wght@400;700&family=Patrick+Hand&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;800&display=swap">
 <style>
-/* Layout: one walnut workbench seen from above, like the Board's own wood frame. On it: Hoot's clipboard
-   (the conversation, kids answer on sticky notes) and the game box being assembled — printed lid, rules
-   leaflet, a molded tray of piece tokens, brass tuning dials and a rubber stamp. Stacks on phones.
-   Deliberately one physical world (wood, paper, cardboard, brass), the same in light and dark. */
+/* One look, on purpose: a dark tabletop at night. The kid's sketch lies on the left; the Board
+   itself stands on the right in 2.5D and fills in as Hoot understands the idea. Hoot sits on
+   the Board's corner and talks in one bubble. One typeface, one accent (yellow). */
 :root {
-  --wood: #5b3a24;          /* walnut bench */
-  --wood-dark: #3f2717;
-  --wood-light: #7a5236;
-  --paper: #fbfaf5;         /* clipboard pad, rules leaflet */
-  --kraft: #c89a64;         /* cardboard box walls */
-  --tray: #23272c;          /* molded plastic insert */
-  --ink: #23201c;
-  --ink-soft: #6c6257;
-  --sticky: #ffd84d;
-  --stamp: #c8352c;
-  --brass: #c79a3a;
-  --brass-dark: #8d6a22;
-  --rule: #e4ded1;
-  --display: "Bungee", "Atkinson Hyperlegible", system-ui, sans-serif;
-  --body: "Atkinson Hyperlegible", system-ui, sans-serif;
-  --hand: "Patrick Hand", "Atkinson Hyperlegible", cursive;
-  color-scheme: light;
+  color-scheme: dark;
+  --night: #1f2747; --deep: #171a2e; --lift: #2a3360; --line: #47518a;
+  --white: #ffffff; --soft: #aab3d6; --yellow: #ffd45c; --ink: #171a2e; --paper: #fbfbf7; --red: #ff6b5e;
+  --f: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
-html, body { height: 100%; }
+* { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body {
-  color: var(--ink); font-family: var(--body); font-size: 17px; line-height: 1.45;
-  background-color: var(--wood);
-  background-image:
-    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='600'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='0.006 0.32' numOctaves='3' seed='7'/><feColorMatrix values='0 0 0 0 0.18  0 0 0 0 0.10  0 0 0 0 0.05  0 0 0 0.55 0'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>"),
-    repeating-linear-gradient(90deg, transparent 0 279px, rgba(0,0,0,.28) 279px 281px, rgba(255,255,255,.05) 281px 282px, transparent 282px 560px),
-    linear-gradient(90deg, var(--wood-dark), var(--wood) 18%, var(--wood-light) 46%, var(--wood) 74%, var(--wood-dark));
-}
-.bench { min-height: 100%; display: grid; gap: 22px; align-content: start;
-  padding-block: 18px 28px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+body { margin: 0; background: var(--night); color: var(--white); font: 500 16px/1.4 var(--f); min-height: 100vh;
+  background-image: radial-gradient(ellipse 70% 55% at 50% 42%, #34407a 0, var(--night) 100%); background-attachment: fixed; }
+button, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; padding: 0; }
+button:disabled { opacity: .45; cursor: default; }
+:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+.app { max-width: 1240px; margin: 0 auto; padding-block: 20px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 18px; }
 
-/* ---- top edge of the bench ---- */
-.edge { display: flex; flex-wrap: wrap; gap: 14px 22px; align-items: center; }
-.plate { background: linear-gradient(180deg, #e0bf6a, var(--brass) 45%, var(--brass-dark)); color: #3a2a08; border-radius: 6px;
-  padding: 8px 18px 7px; font: 400 20px var(--display); letter-spacing: .04em; box-shadow: 0 2px 0 #5d4312, 0 6px 14px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.6);
-  position: relative; text-shadow: 0 1px 0 rgba(255,255,255,.35); }
-.plate::before, .plate::after { content: ""; position: absolute; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #fff6d0, #7a5a16); }
-.plate::before { left: 6px; } .plate::after { right: 6px; }
-.who { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-left: auto; }
-.burn { font: 400 13px var(--display); letter-spacing: .08em; color: rgba(255,232,200,.55); text-transform: uppercase; }
-.peg { border: none; cursor: pointer; font: 700 17px var(--body); color: #3b2414; padding: 9px 16px; border-radius: 999px;
-  background: radial-gradient(120% 100% at 30% 20%, #f3d9b1, #d9ab73 60%, #b98552); box-shadow: 0 3px 0 #6d4521, 0 6px 10px rgba(0,0,0,.4); transition: transform .12s, box-shadow .12s; }
-.peg[aria-pressed="true"] { transform: translateY(3px); box-shadow: 0 0 0 #6d4521, 0 2px 4px rgba(0,0,0,.45), inset 0 0 0 3px #3b2414; }
-.tabs { display: flex; gap: 6px; flex-wrap: wrap; }
-.tab { background: none; border: none; cursor: pointer; font: 400 15px var(--display); letter-spacing: .05em; color: rgba(255,232,200,.6); padding: 6px 10px; border-radius: 4px; }
-.tab[aria-selected="true"] { color: #ffe9c7; background: rgba(0,0,0,.25); box-shadow: inset 0 2px 6px rgba(0,0,0,.4); }
-button:focus-visible, textarea:focus-visible, [role="slider"]:focus-visible { outline: 3px solid #8fd0ff; outline-offset: 3px; }
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; }
+.ttl { min-width: 0; margin-right: auto; }
+.ttl small { display: block; font: 600 12px var(--f); letter-spacing: .14em; text-transform: uppercase; color: var(--soft); }
+.ttl b { display: block; font: 800 30px/1.1 var(--f); letter-spacing: -.01em; text-wrap: balance; }
+.tabs, .who { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tab, .peg { font: 600 15px var(--f); color: var(--soft); padding: 8px 14px; border-radius: 999px; min-height: 40px; }
+.tab[aria-selected="true"] { color: var(--white); background: rgba(255,255,255,.1); }
+.peg { box-shadow: inset 0 0 0 2px var(--line); }
+.peg[aria-pressed="true"] { background: var(--yellow); color: var(--ink); font-weight: 800; box-shadow: none; }
+.who > span { font: 600 12px var(--f); letter-spacing: .1em; text-transform: uppercase; color: var(--soft); margin-right: 4px; }
 
-.work { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 26px; align-items: start; }
-@media (max-width: 900px) { .work { grid-template-columns: 1fr; } }
+.stage { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 26px; align-items: start; }
+.cap { font: 600 12px var(--f); letter-spacing: .1em; text-transform: uppercase; color: var(--soft); }
 
-/* ---- Hoot's clipboard ---- */
-.clipboard { background: linear-gradient(160deg, #a77a4c, #8a5f37); border-radius: 14px; padding: 34px 14px 14px; position: relative;
-  box-shadow: 0 2px 0 #5e3d20, 0 18px 30px rgba(0,0,0,.45); min-width: 0; }
-.clip { position: absolute; top: -12px; left: 50%; width: 150px; margin-left: -75px; height: 40px; border-radius: 10px 10px 14px 14px;
-  background: linear-gradient(180deg, #e7e9ec, #a9aeb4 55%, #7c8188); box-shadow: 0 4px 8px rgba(0,0,0,.4), inset 0 1px 0 #fff; }
-.clip::after { content: ""; position: absolute; left: 50%; top: 9px; width: 34px; height: 12px; margin-left: -17px; border-radius: 8px; background: #6d7278; box-shadow: inset 0 2px 3px rgba(0,0,0,.5); }
-.pad { background: var(--paper); border-radius: 4px; display: grid; grid-template-rows: auto 1fr auto; min-height: 560px; max-height: calc(100vh - 150px);
-  background-image: repeating-linear-gradient(180deg, transparent 0 33px, #dde6ee 33px 34px); background-position: 0 70px; }
-@media (max-width: 900px) { .pad { max-height: none; min-height: 460px; } }
-.pad-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px 12px; border-bottom: 2px solid #e7a0a0; background: var(--paper); }
-.owl { width: 52px; height: 52px; flex: none; }
-.pad-head b { font: 400 20px var(--display); letter-spacing: .03em; display: block; }
-.pad-head span { font-size: 14px; color: var(--ink-soft); }
-.speak { margin-left: auto; border: 2px solid var(--ink); background: none; border-radius: 999px; padding: 5px 12px; font: 700 14px var(--body); cursor: pointer; color: var(--ink); }
-.speak[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
-.log { overflow-y: auto; padding: 14px 16px 18px; display: flex; flex-direction: column; gap: 14px; min-height: 0; }
-.say-hoot { font-size: 19px; line-height: 1.55; max-width: 92%; white-space: pre-wrap; overflow-wrap: anywhere; }
-.say-hoot::before { content: "Hoot · "; font: 400 12px var(--display); letter-spacing: .06em; color: var(--ink-soft); }
-.say-kid { align-self: flex-end; max-width: 78%; background: var(--sticky); padding: 12px 14px 14px; font: 400 22px/1.25 var(--hand); color: #2c2614;
-  transform: rotate(1.2deg); box-shadow: 0 10px 14px -8px rgba(0,0,0,.35); white-space: pre-wrap; overflow-wrap: anywhere; }
-.say-kid:nth-of-type(2n) { transform: rotate(-1.4deg); }
-.say-note { align-self: center; text-align: center; color: var(--ink-soft); font-size: 15px; max-width: 40ch; }
-.tiles { display: flex; flex-wrap: wrap; gap: 10px; }
-.tile-btn { border: none; cursor: pointer; display: inline-flex; flex-direction: column; align-items: center; gap: 2px; min-width: 84px; padding: 8px 10px 9px; border-radius: 8px;
-  font: 700 15px var(--body); color: #3b2414; background: linear-gradient(180deg, #f2d6aa, #ddb27a); box-shadow: 0 3px 0 #9b6b39, 0 6px 10px rgba(0,0,0,.25); }
-.tile-btn .pic { font-size: 30px; line-height: 1.1; }
-.tile-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #9b6b39; }
-.dots { display: inline-flex; gap: 6px; padding: 6px 0; }
-.dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--ink-soft); animation: hop 1s infinite ease-in-out; }
-.dots i:nth-child(2) { animation-delay: .15s } .dots i:nth-child(3) { animation-delay: .3s }
-@keyframes hop { 0%,100% { transform: translateY(0); opacity: .4 } 50% { transform: translateY(-6px); opacity: 1 } }
-.compose { padding: 12px 14px 14px; display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end; border-top: 1px solid var(--rule); background: var(--paper); }
-.compose textarea { resize: none; border: none; background: var(--sticky); font: 400 22px var(--hand); color: #2c2614; padding: 10px 12px; min-height: 54px; max-height: 140px;
-  box-shadow: 0 8px 12px -8px rgba(0,0,0,.35); border-radius: 0; }
-.compose textarea::placeholder { color: #7d6a2c; }
-.send { border: none; cursor: pointer; font: 400 16px var(--display); letter-spacing: .04em; color: #fff; background: var(--ink); padding: 14px 16px; border-radius: 10px; }
-.send:disabled { opacity: .4; }
-.hint { grid-column: 1 / -1; font-size: 13px; color: var(--ink-soft); }
-
-/* ---- the game box ---- */
-.box { background: var(--kraft); border-radius: 8px; padding: 14px; box-shadow: 0 2px 0 #8f6a3e, 0 22px 34px rgba(0,0,0,.5);
-  background-image: repeating-linear-gradient(0deg, rgba(0,0,0,.02) 0 2px, transparent 2px 5px); min-width: 0; display: grid; gap: 14px; }
-.lid { position: relative; border-radius: 4px; overflow: hidden; box-shadow: 0 1px 0 rgba(255,255,255,.4) inset, 0 4px 10px rgba(0,0,0,.3); }
-.lid canvas { display: block; width: 100%; height: auto; max-width: 100%; aspect-ratio: 16 / 9; }
-.stamped { position: absolute; left: 18px; top: 18px; transform: rotate(-7deg); border: 4px solid var(--stamp); color: var(--stamp); font: 400 18px var(--display);
-  letter-spacing: .06em; padding: 6px 10px; border-radius: 6px; background: rgba(255,255,255,.75); mix-blend-mode: multiply; }
-.insert { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; }
-@media (max-width: 640px) { .insert { grid-template-columns: 1fr; } }
-.leaflet { background: var(--paper); padding: 16px 18px 18px; transform: rotate(-.6deg); box-shadow: 0 10px 16px -10px rgba(0,0,0,.5); min-width: 0; }
-.leaflet h3 { margin: 0 0 2px; font: 400 15px var(--display); letter-spacing: .06em; }
-.leaflet .by { font-size: 13px; color: var(--ink-soft); margin-bottom: 10px; }
-.rule { padding: 9px 0; border-top: 1px dashed var(--rule); }
-.rule h4 { margin: 0 0 2px; font: 700 12px var(--body); letter-spacing: .12em; text-transform: uppercase; color: var(--stamp); }
-.rule p { margin: 0; font-size: 16px; }
-.right { display: grid; gap: 14px; align-content: start; min-width: 0; }
-.trayw { background: var(--tray); border-radius: 10px; padding: 12px; box-shadow: inset 0 2px 10px rgba(0,0,0,.6); }
-.trayw h4, .dials h4 { margin: 0 0 10px; font: 400 12px var(--display); letter-spacing: .1em; color: rgba(255,255,255,.55); }
-.tray { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 12px; }
-.well { display: grid; justify-items: center; align-content: start; gap: 6px; text-align: center; color: #e9edf1; font-size: 13px; line-height: 1.25; }
-.well .hole { width: 74px; height: 74px; border-radius: 50%; background: #15181b; box-shadow: inset 0 4px 10px rgba(0,0,0,.8); display: grid; place-items: center; }
-.token { width: 60px; height: 60px; border-radius: 50%; position: relative; display: grid; place-items: center; font: 400 22px var(--display); color: #fff;
-  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--c) 70%, #fff), var(--c) 55%, color-mix(in srgb, var(--c) 70%, #000)); box-shadow: 0 4px 6px rgba(0,0,0,.6); text-shadow: 0 1px 0 rgba(0,0,0,.35); }
-.token::after { content: ""; position: absolute; top: -5px; left: 50%; margin-left: -6px; border: 6px solid transparent; border-bottom: 8px solid #f6e7b8; border-top: 0; }
-.well b { font-weight: 700; }
-.well small { color: #9aa4ad; }
-.dials { background: linear-gradient(180deg, #6b462a, #553620); border-radius: 10px; padding: 12px; box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 6px 10px rgba(0,0,0,.25); }
-.dialrow { display: flex; flex-wrap: wrap; gap: 16px 18px; }
-.dial { display: grid; justify-items: center; gap: 6px; width: 104px; text-align: center; color: #ffe9c7; font-size: 13px; line-height: 1.2; }
-.knob { width: 62px; height: 62px; border-radius: 50%; position: relative; cursor: grab; touch-action: none;
-  background: radial-gradient(circle at 35% 30%, #fbe7a6, var(--brass) 45%, var(--brass-dark)); box-shadow: 0 4px 0 #4a3510, 0 8px 12px rgba(0,0,0,.45), inset 0 -3px 6px rgba(0,0,0,.25); }
-.knob::before { content: ""; position: absolute; inset: 9px; border-radius: 50%; background: repeating-conic-gradient(rgba(0,0,0,.12) 0 4deg, transparent 4deg 12deg); }
-.knob i { position: absolute; left: 50%; top: 6px; width: 4px; height: 16px; margin-left: -2px; border-radius: 2px; background: #3a2a08; transform-origin: 2px 25px; }
-.clickcap { color: #f6d77a !important; }
-.clicky { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; margin-top: 12px; padding-top: 10px; border-top: 1px dashed rgba(255,255,255,.15);
-  color: rgba(233,237,241,.55); font-size: 13px; line-height: 1.35; cursor: not-allowed; }
-.clicky b { color: rgba(233,237,241,.75); font-weight: 700; }
-.clicky em { font-style: normal; font: 700 10px var(--body); letter-spacing: .1em; text-transform: uppercase; padding: 2px 6px; border-radius: 3px; background: rgba(255,255,255,.12); margin-left: 4px; }
-.clicky small { color: rgba(233,237,241,.5); }
-.sw { width: 40px; height: 22px; border-radius: 999px; background: #3a4048; position: relative; opacity: .6; margin-top: 2px; }
-.sw i { position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: #8a939c; }
-.dial output { font: 400 15px var(--display); color: #fff3d6; font-variant-numeric: tabular-nums; }
-.actions { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
-.stamp-btn { border: none; cursor: pointer; padding: 12px 18px; font: 400 19px var(--display); letter-spacing: .05em; color: #fff; background: var(--stamp); border-radius: 8px;
-  box-shadow: 0 5px 0 #7d1f19, 0 10px 14px rgba(0,0,0,.35); transform: rotate(-1.5deg); }
-.stamp-btn:active { transform: rotate(-1.5deg) translateY(4px); box-shadow: 0 1px 0 #7d1f19; }
-.foil { border: none; cursor: pointer; padding: 11px 16px; font: 700 16px var(--body); color: #3a2a08; border-radius: 999px;
-  background: linear-gradient(120deg, #f7e08a, #d4a73c 40%, #fff1b8 55%, #c99a32); box-shadow: 0 3px 0 #8d6a22, 0 6px 10px rgba(0,0,0,.3); }
-.plain { border: 2px solid rgba(59,36,20,.5); background: none; cursor: pointer; padding: 9px 14px; font: 700 15px var(--body); color: #3b2414; border-radius: 8px; }
-.stamp-btn:disabled, .foil:disabled { opacity: .45; cursor: default; }
-.tag { margin-left: auto; background: #f7f1e3; color: var(--ink); padding: 6px 12px 6px 18px; font: 700 13px var(--body); position: relative; clip-path: polygon(10px 0, 100% 0, 100% 100%, 10px 100%, 0 50%); }
-
-.closed { display: grid; gap: 14px; justify-items: start; }
-.closed .lidblank { width: 100%; aspect-ratio: 16 / 9; border-radius: 4px; display: grid; place-items: center; text-align: center;
-  background: repeating-linear-gradient(135deg, rgba(0,0,0,.035) 0 10px, transparent 10px 20px), #d8ad79; box-shadow: inset 0 0 0 3px rgba(0,0,0,.08); color: #6f4a23; padding: 20px; }
-.closed .lidblank b { font: 400 clamp(22px, 4vw, 40px) var(--display); letter-spacing: .04em; display: block; }
-.closed .lidblank span { font-size: 16px; max-width: 42ch; display: block; margin-top: 8px; color: #6f4a23; }
-
-/* ---- shelves ---- */
-.shelf { display: grid; gap: 30px; }
-.shelf h3 { margin: 0 0 12px; font: 400 16px var(--display); letter-spacing: .06em; color: #ffe9c7; }
-.plank { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 18px; padding-bottom: 16px; position: relative; }
-.plank::after { content: ""; position: absolute; left: -8px; right: -8px; bottom: 0; height: 12px; border-radius: 3px; background: linear-gradient(180deg, #8a5d3b, #5c3b23); box-shadow: 0 6px 10px rgba(0,0,0,.45); }
-.boxbtn { border: none; padding: 0; background: none; cursor: pointer; text-align: left; display: grid; gap: 8px; color: #ffe9c7; font: inherit; }
-.boxbtn canvas { width: 100%; height: auto; max-width: 100%; aspect-ratio: 16 / 9; border-radius: 3px; box-shadow: 0 2px 0 rgba(0,0,0,.3), 0 10px 14px rgba(0,0,0,.45); transition: transform .15s; display: block; }
-.boxbtn:hover canvas { transform: translateY(-4px) rotate(-.6deg); }
-.boxbtn span { font-size: 14px; color: rgba(255,233,199,.8); line-height: 1.3; }
-.boxbtn em { font-style: normal; justify-self: start; font: 700 11px var(--body); letter-spacing: .1em; text-transform: uppercase; padding: 3px 8px; background: #f7f1e3; color: var(--ink); }
-.boxbtn em.ready { background: #bfe6c4; } .boxbtn em.queued, .boxbtn em.building { background: var(--sticky); }
-.sug { font: 400 19px var(--hand); background: var(--sticky); color: #2c2614; padding: 8px 10px; }
-.emptyshelf { color: #ffe9c7; max-width: 52ch; }
-/* ---- sketch → board scene ---- */
-.scene { background: #fdfdfb; padding: 10px 10px 12px; box-shadow: 0 10px 16px -10px rgba(0,0,0,.5); display: grid; gap: 8px;
-  background-image: linear-gradient(#e3ecf3 1px, transparent 1px), linear-gradient(90deg, #e3ecf3 1px, transparent 1px); background-size: 18px 18px; }
-.scene.board-on { background: #1c1712; background-image: none; }
-.scene-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.scene-tab { border: 2px solid var(--ink); background: none; border-radius: 999px; padding: 4px 12px; font: 700 14px var(--body); cursor: pointer; color: var(--ink); }
-.scene-tab[aria-pressed="true"] { background: var(--ink); color: #fff; }
-.scene.board-on .scene-tab { border-color: #e9dcc7; color: #e9dcc7; } .scene.board-on .scene-tab[aria-pressed="true"] { background: #e9dcc7; color: #1c1712; }
-.scene-note { margin-left: auto; font: 400 18px var(--hand); color: var(--ink-soft); }
-.scene.board-on .scene-note { color: #cbbfa9; }
-.scene canvas { width: 100%; height: auto; max-width: 100%; aspect-ratio: 16 / 9; display: block; }
-.scene canvas.paper { touch-action: none; cursor: crosshair; box-shadow: 0 0 0 1px #e3e7ea; }
-.pgs { display: inline-flex; gap: 6px; margin-left: 6px; }
-.pg { width: 34px; height: 34px; border-radius: 50%; border: 2px solid #c9d3da; background: #fff; font: 700 14px var(--body); color: var(--ink); cursor: pointer; }
-.pg[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: #fff; }
-.draw-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding-top: 4px; }
-.ink { width: 40px; height: 40px; border-radius: 50%; border: 3px solid #fff; background: var(--c); cursor: pointer; box-shadow: 0 0 0 2px #c9d3da; }
-.ink[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--ink); transform: scale(1.08); }
-.tool { border: 2px solid var(--ink); background: #fff; border-radius: 999px; padding: 9px 14px; font: 700 14px var(--body); color: var(--ink); cursor: pointer; }
-.tool[aria-pressed="true"] { background: var(--ink); color: #fff; }
-.tool:disabled, .scene-tab:disabled { opacity: .35; cursor: default; }
+/* the sketch */
+.sketch { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 14px; align-items: start; }
+.rail { padding: 10px 0; border-radius: 28px; background: rgba(255,255,255,.08); display: grid; gap: 8px; justify-items: center; }
+.ink { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; }
+.ink::before { content: ""; width: 30px; height: 30px; border-radius: 50%; background: var(--c); }
+.ink[aria-pressed="true"]::before { box-shadow: 0 0 0 3px var(--night), 0 0 0 6px #fff; }
+.rbtn { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; }
+.rbtn[aria-pressed="true"] { background: var(--white); color: var(--ink); }
+.rbtn svg { width: 24px; height: 24px; }
+.sheet { min-width: 0; display: grid; gap: 10px; }
+#scene { width: 100%; aspect-ratio: 1000 / 562; display: block; background: var(--paper); border-radius: 6px; box-shadow: 10px 12px 0 rgba(8,10,28,.35); touch-action: none; cursor: crosshair; }
+.under { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pg { width: 36px; height: 36px; border-radius: 50%; font: 600 14px var(--f); color: var(--soft); box-shadow: inset 0 0 0 2px var(--line); }
+.pg[aria-pressed="true"] { background: var(--white); color: var(--ink); box-shadow: none; font-weight: 800; }
 .grow { flex: 1; }
-.starthint { margin: 0; color: #5a3b1f; font: 400 22px/1.3 var(--hand); }
-.checks { padding-top: 10px; border-top: 1px dashed var(--rule); display: flex; flex-wrap: wrap; gap: 6px; }
-.checks h4 { flex-basis: 100%; margin: 0 0 2px; font: 700 12px var(--body); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-soft); }
-.ck { font: 700 12px var(--body); padding: 3px 8px; border-radius: 999px; border: 1.5px solid #9bbf9f; color: #2f6b3a; }
-.ck.no { border-color: #e0b3ae; color: #a3392f; }
-.playrow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.playlink { justify-self: start; font: 700 14px var(--body); color: #2c2614; background: var(--sticky); padding: 6px 12px; border-radius: 999px; text-decoration: none; }
-.finish { border: none; cursor: pointer; font: 700 15px var(--body); padding: 11px 16px; border-radius: 999px; background: var(--sticky); color: #2c2614; }
+.btn { font: 800 17px var(--f); padding: 11px 22px; border-radius: 999px; background: var(--yellow); color: var(--ink); min-height: 46px; }
+.btn.ghost { background: none; box-shadow: inset 0 0 0 2px var(--line); color: var(--white); font-weight: 600; }
+.btn.text { background: none; color: var(--soft); font-weight: 600; padding-inline: 8px; }
 
-/* ---- notebooks ---- */
-.books { display: grid; gap: 26px; }
-.bookbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-.book { background: #fdfdfb; border-radius: 6px 12px 12px 6px; padding: 22px 22px 22px 46px; position: relative; box-shadow: 0 18px 30px rgba(0,0,0,.45);
-  background-image: repeating-linear-gradient(180deg, transparent 0 31px, #dde6ee 31px 32px); }
-.book::before { content: ""; position: absolute; left: 14px; top: 16px; bottom: 16px; width: 14px;
-  background: radial-gradient(circle at 7px 7px, #9aa0a6 4px, #555 5px, transparent 6px) 0 0 / 14px 28px repeat-y; }
-.book h3 { margin: 0 0 4px; font: 400 18px var(--display); letter-spacing: .04em; color: var(--ink); }
-.book .sub { color: var(--ink-soft); font-size: 14px; margin-bottom: 14px; }
-.pages { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px; }
-.page { border: none; background: #fff; padding: 10px 10px 12px; text-align: left; cursor: pointer; display: grid; gap: 6px; font: inherit; color: var(--ink);
-  box-shadow: 0 1px 0 #e5e0d5, 0 8px 14px -8px rgba(0,0,0,.35); transform: rotate(var(--tilt, 0deg)); }
-.page canvas { width: 100%; height: auto; aspect-ratio: 16 / 9; max-width: 100%; display: block; }
-.page b { font: 400 24px/1.1 var(--hand); }
-.page .quote { font: 400 18px/1.2 var(--hand); color: var(--ink-soft); }
-.page .meta { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--ink-soft); }
-.page .meta em { font-style: normal; font-weight: 700; color: var(--stamp); }
-@media (prefers-reduced-motion: reduce) { .dots i { animation: none; } .boxbtn:hover canvas { transform: none; } }
+/* Hoot and the Board */
+.table { min-width: 0; display: grid; gap: 6px; }
+.bubble { position: relative; background: var(--white); color: var(--ink); border-radius: 22px; padding: 18px 20px 16px; margin: 0 0 14px auto; width: min(100%, 460px); }
+.bubble::after { content: ""; position: absolute; right: 64px; bottom: -15px; border: 15px solid transparent; border-top-color: var(--white); border-bottom: 0; border-left-width: 6px; }
+.bubble p { margin: 0; font: 600 20px/1.28 var(--f); text-wrap: pretty; }
+.bubble .note { font: 500 14px/1.35 var(--f); color: #5a6080; margin-top: 8px; }
+.bubble .you { font: 600 13px var(--f); color: #7a80a0; margin: 0 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.picks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.pick { font: 800 16px var(--f); padding: 10px 16px; border-radius: 999px; background: var(--yellow); color: var(--ink); min-height: 44px; display: inline-flex; gap: 8px; align-items: center; }
+.pick + .pick { background: #eef0f8; }
+.pick i { font-style: normal; font-size: 20px; line-height: 1; }
+.bfoot { display: flex; gap: 14px; margin-top: 12px; }
+.bfoot button { font: 600 13px var(--f); color: #5a6080; text-decoration: underline; text-underline-offset: 3px; min-height: 28px; }
+.dots i { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 50%; background: #9aa0bd; animation: dot 1s infinite; }
+.dots i:nth-child(2) { animation-delay: .15s; } .dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes dot { 0%, 100% { opacity: .3; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .dots i { animation: none; } }
+#diorama { width: 100%; height: auto; display: block; }
+#diorama text { font-family: var(--f); }
+.compose { display: flex; align-items: center; gap: 8px; border-radius: 30px; background: rgba(255,255,255,.1); padding: 8px 8px 8px 22px; }
+.compose textarea { flex: 1; min-width: 0; background: none; border: 0; resize: none; font: 500 18px/1.3 var(--f); color: var(--white); padding: 10px 0; height: 44px; }
+.compose textarea::placeholder { color: var(--soft); }
+.compose textarea:focus { outline: none; }
+.compose:focus-within { box-shadow: 0 0 0 3px var(--yellow); }
+.sendb { width: 46px; height: 46px; border-radius: 50%; background: var(--yellow); color: var(--ink); display: grid; place-items: center; flex: none; }
+#log { max-height: 260px; overflow: auto; display: grid; gap: 8px; padding: 14px 16px; border-radius: 18px; background: rgba(255,255,255,.06); font-size: 15px; }
+#log .say-hoot { color: var(--white); } #log .say-kid { color: var(--yellow); justify-self: end; text-align: right; } #log .say-note { color: var(--soft); font-size: 13px; }
+
+/* the game so far */
+.card { border-radius: 24px; background: rgba(255,255,255,.07); padding: 22px 24px; display: grid; gap: 18px; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px 28px; }
+.fact .cap { display: block; margin-bottom: 4px; }
+.fact p { margin: 0; font: 600 19px/1.3 var(--f); text-wrap: pretty; }
+.piecesrow { display: flex; flex-wrap: wrap; gap: 10px; }
+.pchip { display: inline-flex; align-items: center; gap: 10px; padding: 8px 14px 8px 8px; border-radius: 999px; background: rgba(255,255,255,.08); }
+.pchip i { width: 28px; height: 28px; border-radius: 50%; background: var(--c); flex: none; }
+.pchip b { font: 800 15px var(--f); } .pchip small { color: var(--soft); font-size: 13px; }
+details.more summary { cursor: pointer; font: 600 15px var(--f); color: var(--soft); min-height: 32px; }
+.rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 28px; margin-top: 14px; }
+.rules p { margin: 2px 0 0; color: #dfe3f5; }
+.checks { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 14px; color: var(--soft); font-size: 14px; }
+.checks .no { color: var(--red); }
+.dialrow { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 14px; }
+.dial { display: grid; justify-items: center; gap: 4px; width: 96px; text-align: center; font-size: 13px; color: var(--soft); }
+.dial output { font: 800 18px var(--f); color: var(--white); }
+.knob { width: 60px; height: 60px; border-radius: 50%; background: var(--lift); box-shadow: inset 0 0 0 3px var(--line); position: relative; touch-action: none; cursor: grab; }
+.knob i { position: absolute; left: 50%; top: 50%; width: 4px; height: 24px; margin: -26px 0 0 -2px; border-radius: 2px; background: var(--yellow); transform-origin: 2px 26px; }
+.acts { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.acts .tag { color: var(--soft); font-size: 14px; margin-left: auto; }
+.hint { color: var(--soft); margin: 0; }
+
+/* ideas, notebooks, shelf */
+.lib { display: grid; gap: 26px; }
+.lib h3 { margin: 0 0 12px; font: 800 22px var(--f); }
+.lib .sub { color: var(--soft); margin: -6px 0 14px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; }
+.gcard { text-align: left; display: grid; gap: 8px; align-content: start; }
+.cover { aspect-ratio: 16 / 10; border-radius: 16px; background: var(--a); color: var(--d); padding: 16px; display: flex; align-items: flex-end; position: relative; overflow: hidden; }
+.cover::before { content: ""; position: absolute; right: -28px; top: -28px; width: 110px; height: 110px; border-radius: 50%; background: var(--b); }
+.cover::after { content: ""; position: absolute; right: 54px; top: 34px; width: 34px; height: 34px; border-radius: 50%; background: var(--c); }
+.cover b { position: relative; font: 800 22px/1.05 var(--f); letter-spacing: -.01em; text-wrap: balance; }
+.gcard canvas { width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; background: var(--paper); display: block; }
+.gcard > b { font: 800 17px var(--f); } .gcard span { color: var(--soft); font-size: 14px; }
+.gcard em { font: 600 12px var(--f); font-style: normal; letter-spacing: .08em; text-transform: uppercase; color: var(--yellow); }
+.playrow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.playlink { font: 800 15px var(--f); color: var(--ink); background: var(--yellow); padding: 9px 16px; border-radius: 999px; text-decoration: none; }
+.sug { color: var(--soft); margin: 10px 0 0; }
+
+@media (max-width: 860px) {
+  .stage { grid-template-columns: minmax(0, 1fr); }
+  .ttl b { font-size: 24px; }
+  .bubble { margin-left: 0; width: 100%; }
+  .bubble p { font-size: 18px; }
+}
+@media (max-width: 480px) {
+  .sketch { grid-template-columns: minmax(0, 1fr); }
+  .rail { grid-auto-flow: column; justify-content: start; padding: 6px 10px; gap: 4px; }
+  .card { padding: 18px 16px; }
+}
 </style>
 
-<div class="bench">
-  <div class="edge">
-    <div class="plate">Board Lab Studio</div>
+<div class="app">
+  <header class="top">
+    <div class="ttl"><small id="mk">Board Lab Studio</small><b id="ttl">Make a game</b></div>
     <div class="tabs" role="tablist" aria-label="Views">
-      <button class="tab" role="tab" id="tab-game" aria-selected="true">On the bench</button>
-      <button class="tab" role="tab" id="tab-start" aria-selected="false">Start from a box</button>
-      <button class="tab" role="tab" id="tab-books" aria-selected="false">My notebook</button>
-      <button class="tab" role="tab" id="tab-shelf" aria-selected="false">Our shelf</button>
+      <button class="tab" role="tab" id="tab-game" aria-selected="true">Make</button>
+      <button class="tab" role="tab" id="tab-start" aria-selected="false">Ideas</button>
+      <button class="tab" role="tab" id="tab-books" aria-selected="false">Notebooks</button>
+      <button class="tab" role="tab" id="tab-shelf" aria-selected="false">Shelf</button>
     </div>
     <div class="who" role="group" aria-label="Who's designing?">
-      <span class="burn">Who's designing?</span>
+      <span>Who?</span>
       <button class="peg" data-who="jack" aria-pressed="false">Jack</button>
       <button class="peg" data-who="hastings" aria-pressed="false">Hastings</button>
       <button class="peg" data-who="brooks" aria-pressed="false">Brooks</button>
       <button class="peg" data-who="grownup" aria-pressed="false">Grown-up</button>
     </div>
-  </div>
+  </header>
 
-  <div class="work" id="view-game">
-    <section class="clipboard" aria-label="Design chat with Hoot">
-      <div class="clip" aria-hidden="true"></div>
-      <div class="pad">
-        <div class="pad-head">
-          <svg class="owl" viewBox="0 0 52 52" aria-hidden="true">
-            <circle cx="26" cy="26" r="25" fill="#8a5a33"/><circle cx="26" cy="26" r="25" fill="none" stroke="#5c3a1f" stroke-width="2"/>
-            <path d="M10 14 L17 20 M42 14 L35 20" stroke="#5c3a1f" stroke-width="3" stroke-linecap="round"/>
-            <circle cx="18" cy="25" r="8" fill="#f6e7c8"/><circle cx="34" cy="25" r="8" fill="#f6e7c8"/>
-            <circle cx="18" cy="25" r="3.6" fill="#23201c"/><circle cx="34" cy="25" r="3.6" fill="#23201c"/>
-            <circle cx="19.3" cy="23.7" r="1.2" fill="#fff"/><circle cx="35.3" cy="23.7" r="1.2" fill="#fff"/>
-            <path d="M23 32 L26 37 L29 32 Z" fill="#e9a53a"/>
-            <path d="M14 41 Q26 47 38 41" stroke="#c79a6a" stroke-width="2" fill="none"/>
-          </svg>
-          <div><b>Hoot</b><span>helps you design your game</span></div>
-          <button class="speak" id="speak" aria-pressed="false">Read aloud</button>
-        </div>
-        <div class="log" id="log" aria-live="polite"></div>
+  <main id="view-game" style="display:grid;gap:22px">
+    <div class="stage">
+      <section class="sketch" aria-label="Your sketch" id="sketch"></section>
+      <section class="table" aria-label="Hoot and the Board">
+        <div class="bubble" id="bubble" aria-live="polite"></div>
+        <svg id="diorama" viewBox="0 44 640 386" role="img" aria-label="The Board, showing your game so far"></svg>
         <form class="compose" id="compose">
-          <textarea id="say" rows="1" placeholder="Write a note to Hoot…" aria-label="Your note to Hoot"></textarea>
-          <button class="send" id="send" type="submit">Send</button>
-          <div class="hint">On iPad, tap the microphone on the keyboard to talk instead of typing.</div>
+          <textarea id="say" rows="1" placeholder="Or tell Hoot…" aria-label="Tell Hoot"></textarea>
+          <button class="sendb" id="send" type="submit" aria-label="Send to Hoot"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M3 10h13M11 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         </form>
-      </div>
-    </section>
-    <section aria-label="Your game" id="panel-game"></section>
-  </div>
+        <div id="log" hidden></div>
+      </section>
+    </div>
+    <section id="panel-game" aria-label="The game so far"></section>
+  </main>
 
-  <section class="shelf" id="view-start" hidden aria-label="Start from a box"></section>
-  <section class="books" id="view-books" hidden aria-label="My notebook"></section>
-  <section class="shelf" id="view-shelf" hidden aria-label="Our shelf"></section>
+  <section class="lib" id="view-start" hidden aria-label="Ideas to start from"></section>
+  <section class="lib" id="view-books" hidden aria-label="Notebooks"></section>
+  <section class="lib" id="view-shelf" hidden aria-label="Our shelf"></section>
 </div>
 
 <script>
@@ -339,36 +242,36 @@ let criticSeq = 0, turnsSinceNudge = 9;
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-// ---------------------------------------------------------------- the clipboard
+// ---------------------------------------------------------------- Hoot's bubble
+// Hoot says one thing at a time, in one bubble above the Board. Everything said is also kept
+// in a transcript ("Earlier") for grown-ups and for reopening an idea.
+let bub = { text: "", choices: [], onPick: null, note: "", you: "", thinking: false, idea: null }, logOpen = false;
 function addMsg(role, text, choices, onPick) {
   const div = document.createElement("div");
   div.className = role === "hoot" ? "say-hoot" : role === "kid" ? "say-kid" : "say-note";
   div.textContent = text;
-  $("#log").appendChild(div);
-  if (choices && choices.length) {
-    const row = document.createElement("div");
-    row.className = "tiles";
-    for (const c of choices) {
-      const b = document.createElement("button");
-      b.className = "tile-btn"; b.type = "button";
-      b.innerHTML = `<span class="pic" aria-hidden="true">${esc(c.emoji || "")}</span>${esc(c.label)}`;
-      const ix = choices.indexOf(c);
-      b.onclick = () => { if (busy) return; if (onPick) { row.remove(); onPick(c, ix); } else send(c.label); };
-      row.appendChild(b);
-    }
-    $("#log").appendChild(row);
-  }
-  $("#log").scrollTop = $("#log").scrollHeight;
-  if (role === "hoot") speak(text);
+  $("#log").appendChild(div); $("#log").scrollTop = $("#log").scrollHeight;
+  if (role === "hoot") { bub.text = text; bub.choices = choices || []; bub.onPick = onPick || null; bub.note = ""; speak(text); }
+  else if (role === "kid") { bub.you = text; bub.note = ""; }
+  else bub.note = text;
+  renderBubble();
 }
 function quiet(role, text) { const s = speakOn; speakOn = false; addMsg(role, text); speakOn = s; }
-function thinking(on) {
-  let t = $("#think");
-  if (on && !t) {
-    t = document.createElement("div"); t.id = "think"; t.className = "say-hoot";
-    t.innerHTML = '<span class="dots" aria-label="Hoot is thinking"><i></i><i></i><i></i></span>';
-    $("#log").appendChild(t); $("#log").scrollTop = $("#log").scrollHeight;
-  } else if (!on && t) t.remove();
+function thinking(on) { bub.thinking = on; if (on) { bub.choices = []; bub.onPick = null; bub.idea = null; } renderBubble(); }
+function renderBubble() {
+  const el = $("#bubble");
+  el.innerHTML = `${bub.you ? `<div class="you">You: ${esc(bub.you)}</div>` : ""}
+    <p>${bub.thinking ? '<span class="dots" role="img" aria-label="Hoot is thinking"><i></i><i></i><i></i></span>' : esc(bub.text)}</p>
+    ${bub.choices.length ? `<div class="picks">${bub.choices.map((c, i) => `<button class="pick" type="button" data-i="${i}">${c.emoji ? `<i aria-hidden="true">${esc(c.emoji)}</i>` : ""}${esc(c.label)}</button>`).join("")}</div>` : ""}
+    ${bub.note ? `<div class="note">${esc(bub.note)}</div>` : ""}
+    <div class="bfoot">${bub.idea && !bub.thinking ? `<button type="button" id="idea" style="color:#171a2e;font-weight:800">Hoot has an idea</button>` : ""}<button type="button" id="speak" aria-pressed="${speakOn}">Read aloud: ${speakOn ? "on" : "off"}</button><button type="button" id="earlier" aria-expanded="${logOpen}">${logOpen ? "Hide earlier" : "Earlier"}</button></div>`;
+  el.querySelectorAll(".pick").forEach((b) => (b.onclick = () => {
+    if (busy) return; const c = bub.choices[+b.dataset.i], ix = +b.dataset.i, f = bub.onPick;
+    if (f) { bub.choices = []; bub.onPick = null; renderBubble(); f(c, ix); } else send(c.label);
+  }));
+  if ($("#idea")) $("#idea").onclick = () => { if (!busy && bub.idea) bub.idea(); };
+  $("#speak").onclick = () => { speakOn = !speakOn; if (!speakOn) try { speechSynthesis.cancel(); } catch {} renderBubble(); };
+  $("#earlier").onclick = () => { logOpen = !logOpen; $("#log").hidden = !logOpen; renderBubble(); };
 }
 function speak(text) {
   if (!speakOn || !("speechSynthesis" in window)) return;
@@ -444,7 +347,7 @@ Write no placeholder values: never "none", never "(kid words: …)", never a Fin
 Before you answer, check your JSON and fix it: (1) every phrase from the kid's message is in mustKeep and visibly in the game; (2) coreVerb names one action and its piece is in pieces; (3) equalizer starts with one of the six pattern names and is not a copy of littlestRole; (4) every inspiredBy game is real, not ours, and its mechanic is in the design; (5) nothing moves by itself that is listed as a piece; (6) every choice answers the question; (7) hook, twist, ending and littlestRole could not be pasted into a different game unchanged. On a first reply readyToBuild is always false.`;
 }
 async function send(text) {
-  if (!who) { quiet("note", "First pick who's designing — tap a name peg at the top."); return; }
+  if (!who) { quiet("note", "First tap your name at the top."); return; }
   if (!text.trim() || busy) return;
   addMsg("kid", text);
   turns.push({ role: "kid", text });
@@ -456,7 +359,7 @@ async function send(text) {
 }
 async function lookNow() {
   if (busy) return;
-  if (!who) { quiet("note", "First pick who's designing — tap a name peg at the top."); return; }
+  if (!who) { quiet("note", "First tap your name at the top."); return; }
   const pg = curPage();
   if (!pg.strokes.length) { quiet("note", "Draw something first, then show Hoot."); return; }
   if (!sample) { quiet("note", "Hoot can only look when this page is open in Claude."); return; }
@@ -498,7 +401,7 @@ async function ask(text, mode, image) {
       turns.push({ role: "hoot", text: reply });
       addMsg("hoot", reply, Array.isArray(out.choices) ? out.choices.slice(0, 4) : []);
       if (out.readyToBuild && design && !design.finalized) { design.finalized = true; sceneView = null;
-        quiet("note", "The sketch is finished — see it on the Board. Stamp it “Build it!” when you're ready."); }
+        quiet("note", "This one is ready. Tap “Build it!” when you like it."); }
       safeRender(); await save();
       if (mode !== "amp") critique();
     }
@@ -545,128 +448,30 @@ async function critique() {
   const n = out.nudge;
   if (n && typeof n.say === "string" && n.say && !busy && turnsSinceNudge >= 2) {
     turnsSinceNudge = 0;
-    turns.push({ role: "hoot", text: n.say });
-    addMsg("hoot", n.say, [{ emoji: "👍", label: String(n.yes || "Yes, do it").slice(0, 24) }, { emoji: "✋", label: "No thanks" }], (c, ix) => {
-      addMsg("kid", c.label); turns.push({ role: "kid", text: c.label });
-      if (ix === 0 && n.patch && typeof n.patch === "object") { mergeDesign(n.patch); addMsg("hoot", "Done! I added it."); turns.push({ role: "hoot", text: "Done! I added it." }); safeRender(); }
-      save();
-    });
+    // Never talk over Hoot's open question: the idea waits behind a small button in the bubble.
+    bub.idea = () => { bub.idea = null;
+      turns.push({ role: "hoot", text: n.say });
+      addMsg("hoot", n.say, [{ label: String(n.yes || "Yes, do it").slice(0, 24) }, { label: "No thanks" }], (c, ix) => {
+        addMsg("kid", c.label); turns.push({ role: "kid", text: c.label });
+        if (ix === 0 && n.patch && typeof n.patch === "object") { mergeDesign(n.patch); addMsg("hoot", "Done! I added it. What next?"); turns.push({ role: "hoot", text: "Done! I added it." }); safeRender(); }
+        else addMsg("hoot", "No problem. What next?");
+        save();
+      }); };
+    renderBubble();
   }
 }
 function setBusy() {
   $("#send").disabled = busy;
-  document.querySelectorAll(".foil, .stamp-btn").forEach((b) => (b.disabled = busy || !design || !design.title));
+  document.querySelectorAll("#build, #amp").forEach((b) => (b.disabled = busy || !design || !design.title));
   const lk = $("#look"); if (lk) lk.disabled = busy;
 }
 
-// ---------------------------------------------------------------- box lid art
-function hashOf(s) { let h = 2166136261; for (const ch of String(s)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
-function rng(seed) { let s = seed || 1; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 100000) / 100000; }; }
-function paintLid(cv, d, small, noTitle) {
-  const W = cv.width, H = cv.height, g = cv.getContext("2d");
-  const pal = Array.isArray(d.palette) && d.palette.length >= 4 ? d.palette : ["#28403a", "#f2b230", "#7bdff2", "#fff1c2"];
-  const [bg, a1, a2, glow] = pal;
-  const r = rng(hashOf(d.title));
-  const motif = d.motif || "rings";
-  g.fillStyle = bg; g.fillRect(0, 0, W, H);
-  // vignette light from the top-left, like a lamp over the bench
-  let grd = g.createRadialGradient(W * 0.25, H * 0.15, 10, W * 0.25, H * 0.15, W * 0.9);
-  grd.addColorStop(0, glow + "40"); grd.addColorStop(1, glow + "00");
-  g.fillStyle = grd; g.fillRect(0, 0, W, H);
-  g.save();
-  const cx = W * (0.62 + r() * 0.2), cy = H * (0.38 + r() * 0.15);
-  if (motif === "beams" || motif === "lens") {
-    for (let i = 0; i < 6; i++) {
-      const ang = -2.6 + i * 0.42 + r() * 0.1;
-      g.fillStyle = (i % 2 ? a2 : a1) + "55";
-      g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, W * 0.9, ang, ang + 0.16); g.closePath(); g.fill();
-    }
-    g.fillStyle = glow; g.beginPath(); g.arc(cx, cy, H * (motif === "lens" ? 0.2 : 0.08), 0, Math.PI * 2); g.fill();
-    if (motif === "lens") { g.lineWidth = H * 0.05; g.strokeStyle = a1; g.stroke(); g.lineCap = "round"; g.beginPath(); g.moveTo(cx + H * 0.15, cy + H * 0.15); g.lineTo(cx + H * 0.34, cy + H * 0.34); g.stroke(); }
-  } else if (motif === "bubbles" || motif === "petals" || motif === "stars") {
-    for (let i = 0; i < 26; i++) {
-      const x = r() * W, y = r() * H * 0.8, s = 4 + r() * H * 0.09;
-      g.fillStyle = [a1, a2, glow][i % 3] + (motif === "bubbles" ? "aa" : "dd");
-      g.beginPath();
-      if (motif === "petals") { g.ellipse(x, y, s, s * 0.5, r() * 3, 0, Math.PI * 2); }
-      else if (motif === "stars") { for (let k = 0; k < 10; k++) { const rr = k % 2 ? s * 0.45 : s; const t = (k / 10) * Math.PI * 2 - Math.PI / 2; g.lineTo(x + Math.cos(t) * rr, y + Math.sin(t) * rr); } g.closePath(); }
-      else { g.arc(x, y, s, 0, Math.PI * 2); }
-      g.fill();
-    }
-  } else if (motif === "stripes" || motif === "checks") {
-    const n = motif === "checks" ? 12 : 9;
-    for (let i = -2; i < n + 4; i++) {
-      g.fillStyle = (i % 2 ? a1 : a2) + "66";
-      if (motif === "checks") { for (let j = 0; j < 8; j++) if ((i + j) % 2) g.fillRect(i * W / n, j * H / 7, W / n, H / 7); }
-      else { g.beginPath(); g.moveTo(i * W / n, 0); g.lineTo(i * W / n + W / n / 2, 0); g.lineTo(i * W / n - W * 0.25, H); g.lineTo(i * W / n - W * 0.25 - W / n / 2, H); g.fill(); }
-    }
-  } else if (motif === "gears" || motif === "plus") {
-    for (let i = 0; i < 7; i++) {
-      const x = r() * W, y = r() * H * 0.75, s = H * (0.06 + r() * 0.12);
-      g.fillStyle = [a1, a2][i % 2] + "bb";
-      if (motif === "plus") { g.fillRect(x - s, y - s * 0.32, s * 2, s * 0.64); g.fillRect(x - s * 0.32, y - s, s * 0.64, s * 2); }
-      else { g.beginPath(); for (let k = 0; k < 24; k++) { const t = (k / 24) * Math.PI * 2; const rr = k % 2 ? s : s * 0.8; g.lineTo(x + Math.cos(t) * rr, y + Math.sin(t) * rr); } g.closePath(); g.fill();
-        g.fillStyle = bg; g.beginPath(); g.arc(x, y, s * 0.3, 0, Math.PI * 2); g.fill(); }
-    }
-  } else if (motif === "traces") {
-    g.lineWidth = H * 0.018; g.lineCap = "round";
-    for (let i = 0; i < 14; i++) {
-      let x = r() * W, y = r() * H * 0.8; g.strokeStyle = [a1, a2][i % 2] + "cc"; g.beginPath(); g.moveTo(x, y);
-      for (let k = 0; k < 4; k++) { if (k % 2) y += (r() - 0.5) * H * 0.4; else x += (r() - 0.5) * W * 0.4; g.lineTo(x, y); }
-      g.stroke(); g.fillStyle = glow; g.beginPath(); g.arc(x, y, H * 0.022, 0, Math.PI * 2); g.fill();
-    }
-  } else if (motif === "hills") {
-    for (let i = 0; i < 4; i++) {
-      g.fillStyle = [a2, a1, a2, bg][i] + (i === 3 ? "ff" : "88"); g.beginPath(); g.moveTo(0, H);
-      for (let x = 0; x <= W; x += W / 24) g.lineTo(x, H * (0.45 + i * 0.1) + Math.sin(x / W * 6 + i * 2 + r()) * H * 0.06);
-      g.lineTo(W, H); g.fill();
-    }
-  } else {
-    for (let i = 8; i > 0; i--) { g.fillStyle = (i % 2 ? a1 : a2) + "55"; g.beginPath(); g.arc(cx, cy, i * H * 0.07, 0, Math.PI * 2); g.fill(); }
-  }
-  g.restore();
-  if (noTitle) return;
-  // title band, set like a real game-box lid
-  const pad = W * 0.05;
-  const title = String(d.title || "Untitled").toUpperCase();
-  let size = small ? H * 0.17 : H * 0.15;
-  g.font = `${size}px Bungee, sans-serif`;
-  while (g.measureText(title).width > W - pad * 2 && size > 10) { size *= 0.92; g.font = `${size}px Bungee, sans-serif`; }
-  const ty = H - pad - (small ? size * 0.4 : size * 1.05);
-  g.fillStyle = "rgba(0,0,0,.35)"; g.fillText(title, pad + 3, ty + 4);
-  g.fillStyle = glow; g.fillText(title, pad, ty);
-  if (!small) {
-    g.font = `${H * 0.055}px "Atkinson Hyperlegible", sans-serif`;
-    g.fillStyle = "#ffffffd9";
-    const line = String(d.pitch || "");
-    wrap(g, line, pad, ty + H * 0.09, W - pad * 2, H * 0.065, 2);
-    // corner badge: players · ages, like the real thing
-    const badge = `${d.players || "1-4"} PLAYERS · AGES ${d.ages || "4+"}`;
-    g.font = `${H * 0.04}px Bungee, sans-serif`;
-    const bw = g.measureText(badge).width + H * 0.06;
-    g.fillStyle = a1; g.fillRect(W - bw - pad * 0.6, pad * 0.6, bw, H * 0.08);
-    g.fillStyle = bg; g.fillText(badge, W - bw - pad * 0.6 + H * 0.03, pad * 0.6 + H * 0.057);
-  }
-}
-function wrap(g, text, x, y, maxW, lh, maxLines) {
-  const words = text.split(/\s+/); let line = "", n = 0;
-  for (const w of words) {
-    const t = line ? line + " " + w : w;
-    if (g.measureText(t).width > maxW && line) { g.fillText(line, x, y); y += lh; line = w; if (++n >= maxLines - 1) break; } else line = t;
-  }
-  if (line && n < maxLines) g.fillText(line, x, y);
-}
-
 // ---------------------------------------------------------------- sketch → board
-const SPOTS = [[0.24, 0.66], [0.74, 0.34], [0.5, 0.52], [0.2, 0.3], [0.8, 0.7], [0.5, 0.2], [0.35, 0.82], [0.66, 0.84]];
-function drawScene(cv, d, mode, small) {
+function drawScene(cv, d) {
   if (!cv) return;
-  if (mode === "board") return drawBoard(cv, d, !!small);
   const pages = (d.pages || []).filter((p) => p.strokes && p.strokes.length);
-  drawPage(cv, pages[pages.length - 1] || { strokes: [], notes: [] }, !!small);
+  drawPage(cv, pages[pages.length - 1] || { strokes: [], notes: [] }, true);
 }
-
-// A sketchbook page: dotted paper, the kid's own strokes, and Hoot's numbered red-pencil notes.
 function strokePath(g, st, k) {
   g.strokeStyle = PENS[st.c] || PENS[0]; g.lineWidth = (st.w || 6) * k; g.lineCap = "round"; g.lineJoin = "round";
   const p = st.p; g.beginPath(); g.moveTo(p[0] * k, p[1] * k);
@@ -682,15 +487,15 @@ function drawPage(cv, page, small, bare) {
   if (bare) return;
   if (!(page.strokes || []).length && !small) {
     g.fillStyle = "#9aa3ad"; g.textAlign = "center"; g.textBaseline = "middle";
-    g.font = `${34 * k}px "Patrick Hand", cursive`; g.fillText("Draw your idea here", W / 2, H / 2 - 22 * k);
-    g.font = `${22 * k}px "Patrick Hand", cursive`; g.fillText("people, things, and arrows for what happens", W / 2, H / 2 + 20 * k);
+    g.font = `${34 * k}px "Figtree", sans-serif`; g.fillText("Draw your idea here", W / 2, H / 2 - 22 * k);
+    g.font = `${22 * k}px "Figtree", sans-serif`; g.fillText("people, things, and arrows for what happens", W / 2, H / 2 + 20 * k);
   }
   for (const n of page.notes || []) {
     const x = n.x / 100 * W, y = n.y / 100 * H, r = (small ? 20 : 15) * k;
     g.fillStyle = "#d8402c"; g.beginPath(); g.arc(x, y, r, 0, 6.3); g.fill();
-    g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `700 ${r * 1.15}px "Atkinson Hyperlegible", sans-serif`; g.fillText(String(n.n), x, y + r * 0.06);
+    g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `700 ${r * 1.15}px "Figtree", sans-serif`; g.fillText(String(n.n), x, y + r * 0.06);
     if (small) continue;
-    const left = n.x > 62; g.textAlign = left ? "right" : "left"; g.font = `${25 * k}px "Patrick Hand", cursive`;
+    const left = n.x > 62; g.textAlign = left ? "right" : "left"; g.font = `${25 * k}px "Figtree", sans-serif`;
     const label = n.what, tx = x + (left ? -1 : 1) * (r + 8 * k), tw = g.measureText(label).width;
     g.fillStyle = "rgba(253,253,251,.86)"; g.fillRect(left ? tx - tw - 5 * k : tx - 5 * k, y - 15 * k, tw + 10 * k, 30 * k);
     g.fillStyle = "#d8402c"; g.fillText(label, tx, y);
@@ -748,143 +553,125 @@ function undoOp() {
 }
 function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(save, 1500); }
 
-// The real thing: wood-framed Board, the game on the screen, printed pieces on the glass.
-function drawBoard(cv, d, small) {
-  const W = cv.width, H = cv.height, g = cv.getContext("2d");
-  const pal = Array.isArray(d.palette) && d.palette.length >= 4 ? d.palette : ["#28403a", "#f2b230", "#7bdff2", "#fff1c2"];
-  g.fillStyle = "#1c1712"; g.fillRect(0, 0, W, H);
-  const fx = W * .05, fy = H * .06, fw = W - fx * 2, fh = H - fy * 2;
-  // wood frame
-  let grd = g.createLinearGradient(fx, 0, fx + fw, 0);
-  grd.addColorStop(0, "#6b4329"); grd.addColorStop(.5, "#8a5a37"); grd.addColorStop(1, "#6b4329");
-  g.fillStyle = "rgba(0,0,0,.6)"; g.beginPath(); g.roundRect(fx + 6, fy + 14, fw, fh, H * .05); g.fill();
-  g.fillStyle = grd; g.beginPath(); g.roundRect(fx, fy, fw, fh, H * .05); g.fill();
-  g.strokeStyle = "rgba(0,0,0,.15)"; g.lineWidth = 1;
-  for (let y = fy + 6; y < fy + fh; y += 7) { g.beginPath(); g.moveTo(fx + 10, y); g.bezierCurveTo(fx + fw * .3, y + 3, fx + fw * .6, y - 3, fx + fw - 10, y); g.stroke(); }
-  // glass
-  const sx = fx + fw * .045, sy = fy + fh * .07, sw = fw - fw * .09, sh = fh - fh * .14;
-  g.fillStyle = "#050607"; g.beginPath(); g.roundRect(sx - 6, sy - 6, sw + 12, sh + 12, 10); g.fill();
-  const off = document.createElement("canvas"); off.width = 640; off.height = 360;
-  paintLid(off, d, true, true);
-  g.save(); g.beginPath(); g.roundRect(sx, sy, sw, sh, 6); g.clip(); g.drawImage(off, sx, sy, sw, sh);
-  grd = g.createLinearGradient(sx, sy, sx + sw, sy + sh); grd.addColorStop(0, "rgba(255,255,255,.10)"); grd.addColorStop(.4, "rgba(255,255,255,0)");
-  g.fillStyle = grd; g.fillRect(sx, sy, sw, sh); g.restore();
-  // pieces standing on the glass
-  const pcs = (d.pieces || []).filter((p) => !/finger/i.test(p.piece || "")).slice(0, small ? 4 : 6);
-  const cols = [pal[1], pal[2], "#5aa469", "#b05fc4", "#e0574f", "#3aa0a0"];
-  pcs.forEach((p, i) => {
-    const [px, py] = SPOTS[i]; const x = sx + sw * px, y = sy + sh * py, rad = sh * (small ? .09 : .075);
-    const glowG = g.createRadialGradient(x, y, rad * .6, x, y, rad * 2.4); glowG.addColorStop(0, pal[3] + "99"); glowG.addColorStop(1, pal[3] + "00");
-    g.fillStyle = glowG; g.beginPath(); g.arc(x, y, rad * 2.4, 0, Math.PI * 2); g.fill();
-    g.fillStyle = "rgba(0,0,0,.45)"; g.beginPath(); g.ellipse(x + rad * .25, y + rad * .35, rad * 1.08, rad * .95, 0, 0, Math.PI * 2); g.fill();
-    g.fillStyle = "#2a2a2e"; g.beginPath(); g.arc(x, y, rad * 1.05, 0, Math.PI * 2); g.fill();          // official base
-    const c = cols[i % cols.length] || "#d9822b";
-    const tg = g.createRadialGradient(x - rad * .35, y - rad * .4, rad * .1, x, y, rad);
-    tg.addColorStop(0, "#ffffff"); tg.addColorStop(.3, c); tg.addColorStop(1, c);
-    g.fillStyle = tg; g.beginPath(); g.arc(x, y - rad * .1, rad * .86, 0, Math.PI * 2); g.fill();          // printed topper
-    g.strokeStyle = "rgba(0,0,0,.25)"; g.lineWidth = rad * .08; g.stroke();
-    g.fillStyle = pal[3]; g.beginPath(); g.moveTo(x, y - rad * 1.32); g.lineTo(x - rad * .22, y - rad * .98); g.lineTo(x + rad * .22, y - rad * .98); g.fill(); // nose
-    g.font = `${rad * .8}px Bungee, sans-serif`; g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle";
-    g.fillText(String(p.role || "?").trim().charAt(0).toUpperCase(), x, y - rad * .08);
-    if (!small) {
-      const label = String(p.role || ""); g.font = `${sh * .04}px "Atkinson Hyperlegible", sans-serif`;
-      const w = g.measureText(label).width + 16; g.fillStyle = "rgba(10,10,12,.72)"; g.beginPath(); g.roundRect(x - w / 2, y + rad * 1.2, w, sh * .065, 6); g.fill();
-      g.fillStyle = "#fff"; g.fillText(label, x, y + rad * 1.2 + sh * .033);
-    }
+// The Board in 2.5D. It starts empty and fills in from the design: the screen takes the game's
+// colours, every piece stands on the glass with its job written under it, characters glow.
+const HEX = /^#[0-9a-f]{3,8}$/i;
+const palOf = (d) => { const p = Array.isArray(d && d.palette) ? d.palette.filter((c) => HEX.test(c)) : []; return [p[0] || "#1c4a40", p[1] || "#5b9bff", p[2] || "#ff8fc2", p[3] || "#ffe38a"]; };
+const tokOf = (d) => { const p = palOf(d); return [p[1], p[2], "#7bd88f", "#c9a6ff", "#ff9f6b", "#6fd6d6", "#ffd45c", "#9cc7ff"]; };
+function shade(hex, f) {
+  let h = hex.replace("#", ""); if (h.length === 3) h = [...h].map((c) => c + c).join("");
+  const n = [0, 2, 4].map((i) => Math.max(0, Math.min(255, Math.round(parseInt(h.slice(i, i + 2), 16) * f + (f > 1 ? (f - 1) * 120 : 0)))));
+  return "#" + n.map((v) => v.toString(16).padStart(2, "0")).join("");
+}
+const PSPOT = [[3.4, 6.2], [12.2, 2.6], [8.2, 7.2], [3, 2.3], [13.2, 6.4], [7.6, 1.7], [5.6, 4.3], [10.6, 4.7]];
+const CSPOT = [[8.2, 4.3], [5.2, 1.9], [11.6, 7], [14, 4]];
+function boardSVG(d) {
+  const S = 26, OX = 241, OY = 70, C = 0.866, Z0 = -0.75;
+  const iso = (x, y, z = 0) => [OX + (x - y) * C * S, OY + (x + y) * 0.5 * S - z * S];
+  const pts = (a) => a.map((p) => p.map((n) => n.toFixed(1)).join(",")).join(" ");
+  const poly = (a, fill) => `<polygon points="${pts(a)}" fill="${fill}"/>`;
+  const quad = (x0, y0, x1, y1, z, fill) => poly([iso(x0, y0, z), iso(x1, y0, z), iso(x1, y1, z), iso(x0, y1, z)], fill);
+  const disc = (x, y, z, r, fill, extra = "") => { const [cx, cy] = iso(x, y, z); return `<ellipse cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" rx="${(r * S * 1.2247).toFixed(1)}" ry="${(r * S * 0.7071).toFixed(1)}" fill="${fill}" ${extra}/>`; };
+  let gid = 0;
+  const cyl = (x, y, z0, z1, r, col) => {
+    const [cx, cy0] = iso(x, y, z0), [, cy1] = iso(x, y, z1), rx = r * S * 1.2247, ry = r * S * 0.7071, id = "cg" + gid++;
+    return `<defs><linearGradient id="${id}"><stop offset=".55" stop-color="${col}"/><stop offset=".56" stop-color="${shade(col, 0.72)}"/></linearGradient></defs>
+      <path d="M${cx - rx} ${cy1} L${cx - rx} ${cy0} A${rx} ${ry} 0 0 0 ${cx + rx} ${cy0} L${cx + rx} ${cy1} Z" fill="url(#${id})"/><ellipse cx="${cx}" cy="${cy1}" rx="${rx}" ry="${ry}" fill="${shade(col, 1.25)}"/>`;
+  };
+  const label = (x, y, t) => { const [cx, cy] = iso(x + 0.75, y + 0.75, 0); return `<text x="${cx.toFixed(1)}" y="${(cy + 12).toFixed(1)}" text-anchor="middle" font-size="13" font-weight="800" fill="#fff" stroke="rgba(18,20,38,.85)" stroke-width="4" paint-order="stroke" stroke-linejoin="round">${esc(String(t || "").slice(0, 18))}</text>`; };
+  const titled = !!(d && d.title), pal = palOf(d), tok = tokOf(d);
+  let s = `<defs><radialGradient id="dglow"><stop offset="0" stop-color="${pal[3]}" stop-opacity=".95"/><stop offset=".45" stop-color="${pal[3]}" stop-opacity=".4"/><stop offset="1" stop-color="${pal[3]}" stop-opacity="0"/></radialGradient>
+    <clipPath id="dscr">${poly([iso(0.7, 0.7), iso(15.3, 0.7), iso(15.3, 8.3), iso(0.7, 8.3)], "#000")}</clipPath></defs>`;
+  s += poly([iso(0.8, 9.9, Z0), iso(16.9, 9.9, Z0), iso(16.9, 0.9, Z0), iso(16, 0, Z0), iso(0, 9, Z0)], "rgba(8,10,28,.4)");
+  s += poly([iso(0, 9, 0), iso(16, 9, 0), iso(16, 9, Z0), iso(0, 9, Z0)], "#a9703f") + poly([iso(16, 0, 0), iso(16, 9, 0), iso(16, 9, Z0), iso(16, 0, Z0)], "#8a5730");
+  s += quad(0, 0, 16, 9, 0, "#d39a63") + quad(0.5, 0.5, 15.5, 8.5, 0, "#15171f") + quad(0.7, 0.7, 15.3, 8.3, 0, titled ? pal[0] : "#232846");
+  let g = "";
+  if (titled) for (const [x, y, r] of [[3, 2.2, 2.6], [9.5, 6.5, 3.2], [13, 2, 2.4], [6, 7.6, 2], [11, 4, 1.6]]) g += disc(x, y, 0, r, "rgba(255,255,255,.07)");
+  else g += disc(8, 4.5, 0, 2.6, "none", 'stroke="#47518a" stroke-width="2" stroke-dasharray="3 9" stroke-linecap="round"');
+  const items = [];
+  (titled && Array.isArray(d.characters) ? d.characters : []).slice(0, 4).forEach((c, i) => {
+    const [x, y] = CSPOT[i], col = i % 2 ? pal[1] : pal[2];
+    g += disc(x, y, 0, 1.9, "url(#dglow)");
+    const [cx, cy] = iso(x, y, 0);
+    items.push({ k: x + y, s: `<ellipse cx="${cx}" cy="${cy}" rx="13" ry="6" fill="rgba(0,0,0,.3)"/><path d="M${cx - 11} ${cy - 2} q0 -30 11 -30 q11 0 11 30 Z" fill="${col}"/><circle cx="${cx}" cy="${cy - 38}" r="10" fill="#ffe7cf"/><circle cx="${cx - 3.5}" cy="${cy - 39}" r="1.6" fill="#171a2e"/><circle cx="${cx + 3.5}" cy="${cy - 39}" r="1.6" fill="#171a2e"/>` + label(x, y, c && c.name) });
   });
+  (titled && Array.isArray(d.pieces) ? d.pieces : []).slice(0, 8).forEach((p, i) => {
+    const [x, y] = PSPOT[i], col = tok[i % tok.length], finger = /finger/i.test(p.piece || "");
+    const body = finger
+      ? disc(x, y, 0, 0.8, "none", `stroke="${col}" stroke-width="4" stroke-dasharray="2 8" stroke-linecap="round"`) + disc(x, y, 0, 0.3, col)
+      : disc(x + 0.25, y + 0.25, 0, 1.0, "rgba(0,0,0,.35)") + cyl(x, y, 0, 0.3, 0.85, "#3a3d4a") + cyl(x, y, 0.3, 1.5, 0.6, col) + cyl(x, y, 1.5, 1.72, 0.3, shade(col, 1.25));
+    items.push({ k: x + y, s: body + label(x, y, p.role) });
+  });
+  s += `<g clip-path="url(#dscr)">${g}</g>` + items.sort((a, b) => a.k - b.k).map((i) => i.s).join("");
+  { const [cx, cy] = iso(15.2, 0.9, 0);   // Hoot on the far corner
+    s += disc(15.45, 1.15, 0, 0.7, "rgba(0,0,0,.3)") + `<g transform="translate(${cx - 29} ${cy - 71}) scale(.85)"><path d="M8 12 20 24H8Z" fill="#8b5a33"/><path d="M60 12 48 24h12Z" fill="#8b5a33"/><rect x="4" y="18" width="60" height="66" rx="30" fill="#b47a48"/><path d="M34 18a30 30 0 0 1 30 30v6a30 30 0 0 1-30 30Z" fill="#9a6337"/><circle cx="23" cy="42" r="13" fill="#fff"/><circle cx="45" cy="42" r="13" fill="#fff"/><circle cx="25" cy="43" r="6" fill="#171a2e"/><circle cx="47" cy="43" r="6" fill="#171a2e"/><path d="M29 54h10l-5 9Z" fill="#ffd45c"/></g>`; }
+  return s;
 }
 
-// ---------------------------------------------------------------- the box on the bench
-const statusTag = (s) => ({ drafting: "Draft · saved as you go", queued: "Waiting in the workshop", building: "In the workshop", designed: "Designed · check the shelf", ready: "Ready to play" }[s] || s);
+// ---------------------------------------------------------------- the making table
+const statusTag = (s) => ({ drafting: "Saved as you go", queued: "Waiting in the workshop", building: "In the workshop", designed: "Designed · on the shelf", ready: "Ready to play" }[s] || s);
+const ICON = { eraser: '<svg viewBox="0 0 24 24"><path d="M4 16 13 7l5 5-7 7H7Z M11 19h9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg>',
+  undo: '<svg viewBox="0 0 26 26"><path d="M8 5 3 10l5 5M3 10h12a7 7 0 0 1 0 14h-4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>' };
 function renderGame() {
-  const el = $("#panel-game");
-  if (!who) {
-    el.innerHTML = `<div class="box closed"><div class="lidblank"><div><b>Your sketchbook</b>
-      <span>Pick who's designing. Then draw your idea or tell Hoot about it. Hoot reads your drawing and the game box fills up: the lid, the rules, the pieces and the dials.</span></div></div>
-      <button class="plain" type="button" id="go-start">Or start from a box on the shelf</button></div>`;
-    $("#go-start").onclick = () => selectTab("start");
-    return;
-  }
-  const pg = curPage();
-  const d = design, titled = !!d.title, sk = view() === "sketch";
-  const pageDate = `page ${pageIx + 1} · ${new Date(pg.at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
-  const pal = Array.isArray(d.palette) ? d.palette : [];
-  const tokenColors = [pal[1] || "#d9822b", pal[2] || "#3f8fd8", "#5aa469", "#b05fc4", "#e0574f", "#3aa0a0"];
-  const rule = (h, v) => (v ? `<div class="rule"><h4>${esc(h)}</h4><p>${esc(v)}</p></div>` : "");
-  const pieces = (d.pieces || []).slice(0, 8);
-  const knobs = (d.knobs || []).slice(0, 4);
-  el.innerHTML = `<article class="box">
-    <div class="scene${sk ? "" : " board-on"}" id="scene-wrap">
-      <div class="scene-bar">
-        <button class="scene-tab" type="button" id="v-sketch" aria-pressed="${sk}">Sketchbook</button>
-        <button class="scene-tab" type="button" id="v-board" aria-pressed="${!sk}" ${titled ? "" : "disabled"}>On the Board</button>
-        ${sk ? `<span class="pgs" role="group" aria-label="Pages">${d.pages.map((p, i) => `<button class="pg" type="button" data-pg="${i}" aria-pressed="${i === pageIx}" aria-label="Page ${i + 1}">${i + 1}</button>`).join("")}${d.pages.length < MAX_PAGES ? `<button class="pg" type="button" id="pg-add" aria-label="New page">+</button>` : ""}</span>
-        ${titled && !d.finalized ? `<button class="tool" type="button" id="finish" style="margin-left:auto">Finish sketch</button>` : `<span class="scene-note">${esc(pageDate)}</span>`}` : `<span class="scene-note">what it looks like on the table</span>`}
-      </div>
-      <canvas id="scene" class="${sk ? "paper" : ""}" width="1280" height="720" role="img" aria-label="${sk ? "Sketchbook page: draw here" : "Preview of the game on the Board"}"></canvas>
-      ${sk ? `<div class="draw-tools">
-        ${PENS.map((c, i) => `<button class="ink" type="button" data-pen="${i}" aria-pressed="${!erasing && pen === i}" aria-label="${PEN_NAMES[i]} pencil" style="--c:${c}"></button>`).join("")}
-        <button class="tool" type="button" id="eraser" aria-pressed="${erasing}">Eraser</button>
-        <button class="tool" type="button" id="undo" ${undoStack.length ? "" : "disabled"}>Undo</button>
+  const name = DESIGNERS[who]?.name;
+  const pg = who ? curPage() : { strokes: [], notes: [], at: Date.now() };
+  const d = design || {}, titled = !!d.title;
+  $("#mk").textContent = who ? `${who === "grownup" ? "A grown-up" : name} is making` : "Board Lab Studio";
+  $("#ttl").textContent = titled ? d.title : who ? "A new game" : "Who's making a game?";
+  const pagesN = who ? d.pages.length : 1;
+  $("#sketch").innerHTML = `<div class="rail" role="group" aria-label="Pencils">
+      ${PENS.map((c, i) => `<button class="ink" type="button" data-pen="${i}" aria-pressed="${!erasing && pen === i}" aria-label="${PEN_NAMES[i]} pencil" style="--c:${c}"></button>`).join("")}
+      <button class="rbtn" type="button" id="eraser" aria-pressed="${erasing}" aria-label="Eraser">${ICON.eraser}</button>
+      <button class="rbtn" type="button" id="undo" aria-label="Undo" ${undoStack.length ? "" : "disabled"}>${ICON.undo}</button>
+    </div>
+    <div class="sheet">
+      <canvas id="scene" width="1280" height="720" role="img" aria-label="Your sketch: draw here"></canvas>
+      <div class="under">
+        <span class="cap">Page</span>
+        ${Array.from({ length: pagesN }, (_, i) => `<button class="pg" type="button" data-pg="${i}" aria-pressed="${i === pageIx}" aria-label="Page ${i + 1}">${i + 1}</button>`).join("")}
+        ${pagesN < MAX_PAGES ? `<button class="pg" type="button" id="pg-add" aria-label="New page">+</button>` : ""}
         <span class="grow"></span>
-        <button class="finish" type="button" id="look">Show Hoot</button>
-      </div>` : ""}
-    </div>
-    ${!titled ? `<p class="starthint">Draw your idea, then tap “Show Hoot”. Or just tell Hoot about it.</p></article>` : `
-    <div class="lid"><canvas id="lid" width="1280" height="720" role="img" aria-label="Box lid for ${esc(d.title)}"></canvas>
-      ${status !== "drafting" ? `<div class="stamped">${esc(status === "ready" ? "Ready to play" : "In the workshop")}</div>` : ""}</div>
-    <div class="insert">
-      <div class="leaflet">
-        <h3>How to play</h3>
-        <div class="by">A game by ${esc(DESIGNERS[who]?.name || "our family")}${d.world ? " · set in " + esc(d.world) : ""}</div>
-        ${rule("Object of the game", d.howToWin)}${rule("What you do", d.coreVerb)}${rule("How it goes", d.howToPlay)}
-        ${rule("Every round", d.twist)}${rule("Youngest player", d.littlestRole)}${rule("Fair for everyone", d.equalizer)}
-        ${rule("Why you'll play again", d.hook)}${rule("You'll get better at", d.learning)}${rule("How it ends", d.ending)}
-        ${rule("Just playing", d.toyMode)}${rule("The magic moment", d.magicMoment)}
+        <button class="btn" type="button" id="look">Show Hoot</button>
+      </div>
+    </div>`;
+  const scene = $("#scene");
+  const paint = () => drawPage(scene, pg);
+  paint(); if (document.fonts) document.fonts.ready.then(() => { if (!drawingNow && scene.isConnected) paint(); });
+  $("#diorama").innerHTML = boardSVG(d);
+  const sk = $("#sketch");
+  if (who) wireDrawing(scene); else scene.onpointerdown = () => quiet("note", "First tap your name at the top.");
+  sk.querySelectorAll(".ink").forEach((b) => (b.onclick = () => { pen = +b.dataset.pen; erasing = false;
+    sk.querySelectorAll(".ink").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); $("#eraser").setAttribute("aria-pressed", "false"); }));
+  $("#eraser").onclick = () => { erasing = !erasing; $("#eraser").setAttribute("aria-pressed", String(erasing));
+    sk.querySelectorAll(".ink").forEach((x) => x.setAttribute("aria-pressed", String(!erasing && +x.dataset.pen === pen))); };
+  $("#undo").onclick = () => { undoOp(); drawPage(scene, pg); $("#undo").disabled = !undoStack.length; };
+  $("#look").onclick = lookNow;
+  sk.querySelectorAll("[data-pg]").forEach((b) => (b.onclick = () => { if (!who) return; pageIx = +b.dataset.pg; undoStack = []; renderGame(); }));
+  if ($("#pg-add")) $("#pg-add").onclick = () => { if (!who) return quiet("note", "First tap your name at the top."); design.pages.push(newPage()); pageIx = design.pages.length - 1; undoStack = []; renderGame(); };
+
+  const el = $("#panel-game");
+  if (!titled) { el.innerHTML = `<p class="hint">Draw people, things, and arrows for what happens. Then tap “Show Hoot” and watch the Board fill in.</p>`; setBusy(); return; }
+  const tok = tokOf(d), pieces = (d.pieces || []).slice(0, 8), knobs = (d.knobs || []).slice(0, 4);
+  const fact = (h, v) => (v ? `<div class="fact"><span class="cap">${esc(h)}</span><p>${esc(v)}</p></div>` : "");
+  const rule = (h, v) => (v ? `<div><span class="cap">${esc(h)}</span><p>${esc(v)}</p></div>` : "");
+  el.innerHTML = `<div class="card">
+    ${d.pitch ? `<p class="hint" style="color:#fff;font:600 19px/1.3 var(--f)">${esc(d.pitch)}</p>` : ""}
+    <div class="facts">${fact("You do", d.coreVerb)}${fact("To win", d.howToWin)}${fact("Fair for everyone", d.equalizer || d.littlestRole)}</div>
+    ${pieces.length ? `<div class="piecesrow">${pieces.map((p, i) => `<span class="pchip" title="${esc(p.topper ? "3D print: " + p.topper : "")}"><i style="--c:${tok[i % tok.length]}"></i><span><b>${esc(p.role)}</b> <small>${esc(p.count ? p.count + " × " : "")}${esc(p.piece || "")}${p.how ? " · " + esc(p.how) : ""}${p.click ? " · click: " + esc(p.click) : ""}</small></span></span>`).join("")}</div>` : ""}
+    <details class="more"><summary>All the rules</summary>
+      <div class="rules">${rule("How it goes", d.howToPlay)}${rule("Every round", d.twist)}${rule("Youngest player", d.littlestRole)}${rule("Why you'll play again", d.hook)}
+        ${rule("You'll get better at", d.learning)}${rule("How it ends", d.ending)}${rule("Just playing", d.toyMode)}${rule("The magic moment", d.magicMoment)}
         ${Array.isArray(d.inspiredBy) && d.inspiredBy.length ? rule("Inspired by", d.inspiredBy.slice(0, 3).join(" · ")) : ""}
-        ${Array.isArray(d.review) && d.review.length ? `<div class="checks"><h4>Hoot's checklist</h4>${d.review.map((c) => `<span class="ck ${c.pass ? "" : "no"}" title="${esc(c.why)}">${c.pass ? "✓" : "…"} ${esc(CHECK_NAMES[c.id] || c.id)}</span>`).join("")}</div>` : ""}
-      </div>
-      <div class="right">
-        ${pieces.length ? `<div class="trayw"><h4>In the box</h4><div class="tray">${pieces.map((p, i) => `
-          <div class="well" title="${esc(p.topper ? "3D print: " + p.topper : "")}"><div class="hole"><div class="token" style="--c:${esc(tokenColors[i % tokenColors.length])}">${esc((p.role || "?").trim().charAt(0).toUpperCase())}</div></div>
-          <b>${esc(p.role)}</b><small>${esc(p.piece)}${p.how ? " · " + esc(p.how) : ""}</small>${p.click ? `<small class="clickcap">click: ${esc(p.click)}</small>` : ""}</div>`).join("")}</div>
-          <div class="clicky" title="Turns on when we can print and test our own clicky pieces">
-            <span class="sw" role="switch" aria-checked="false" aria-disabled="true" aria-label="Clicky printed pieces"><i></i></span>
-            <span><b>Clicky pieces</b> <em>coming soon</em><br><small>${d.clickyUpgrade ? esc(d.clickyUpgrade) : "Our own printed pieces with real click buttons. Until then, a click is a tap right beside the piece."}</small></span>
-          </div></div>` : ""}
-        ${knobs.length ? `<div class="dials"><h4>Tuning dials</h4><div class="dialrow">${knobs.map((k, i) => `
-          <div class="dial"><div class="knob" role="slider" tabindex="0" id="knob${i}" data-i="${i}" aria-label="${esc(k.label)}" aria-valuemin="${+k.min || 0}" aria-valuemax="${+k.max || 10}" aria-valuenow="${+k.value || 5}"><i></i></div>
-          <output id="kv${i}">${+k.value || 5}</output><span>${esc(k.label)}</span></div>`).join("")}</div></div>` : ""}
-      </div>
-    </div>
-    <div class="actions">
-      <button class="stamp-btn" type="button" id="build">Build it!</button>
-      <button class="foil" type="button" id="amp">Make it amazing</button>
-      <button class="plain" type="button" id="fresh">New game</button>
+        ${rule("Clicky pieces (coming soon)", d.clickyUpgrade || "Our own printed pieces with real click buttons. Until then, a click is a tap right beside the piece.")}</div>
+      ${Array.isArray(d.review) && d.review.length ? `<div class="checks"><span class="cap">Hoot's checklist</span>${d.review.map((c) => `<span class="${c.pass ? "" : "no"}" title="${esc(c.why)}">${c.pass ? "✓" : "…"} ${esc(CHECK_NAMES[c.id] || c.id)}</span>`).join("")}</div>` : ""}
+      ${knobs.length ? `<div class="dialrow">${knobs.map((k, i) => `<div class="dial"><div class="knob" role="slider" tabindex="0" id="knob${i}" data-i="${i}" aria-label="${esc(k.label)}" aria-valuemin="${+k.min || 0}" aria-valuemax="${+k.max || 10}" aria-valuenow="${+k.value || 5}"><i></i></div><output id="kv${i}">${+k.value || 5}</output><span>${esc(k.label)}</span></div>`).join("")}</div>` : ""}
+    </details>
+    <div class="acts">
+      <button class="btn" type="button" id="build">Build it!</button>
+      <button class="btn ghost" type="button" id="amp">Make it amazing</button>
+      <button class="btn text" type="button" id="fresh">New game</button>
       <span class="tag">${esc(statusTag(status))}</span>
-    </div>
-  </article>`}`;
-  const lid = $("#lid"), scene = $("#scene");
-  const paint = () => { if (lid) paintLid(lid, d); if (sk) drawPage(scene, pg); else drawBoard(scene, d, false); };
-  paint();
-  if (document.fonts) document.fonts.ready.then(() => { if (!drawingNow && scene.isConnected) paint(); });
-  const show = (board) => { sceneView = board ? "board" : "sketch"; renderGame(); };
-  $("#v-sketch").onclick = () => show(false);
-  $("#v-board").onclick = () => show(true);
-  if (sk) {
-    wireDrawing(scene);
-    el.querySelectorAll(".ink").forEach((b) => (b.onclick = () => { pen = +b.dataset.pen; erasing = false;
-      el.querySelectorAll(".ink").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); $("#eraser").setAttribute("aria-pressed", "false"); }));
-    $("#eraser").onclick = () => { erasing = !erasing; $("#eraser").setAttribute("aria-pressed", String(erasing));
-      el.querySelectorAll(".ink").forEach((x) => x.setAttribute("aria-pressed", String(!erasing && +x.dataset.pen === pen))); };
-    $("#undo").onclick = () => { undoOp(); drawPage(scene, pg); $("#undo").disabled = !undoStack.length; };
-    $("#look").onclick = lookNow;
-    el.querySelectorAll("[data-pg]").forEach((b) => (b.onclick = () => { pageIx = +b.dataset.pg; undoStack = []; renderGame(); }));
-    if ($("#pg-add")) $("#pg-add").onclick = () => { design.pages.push(newPage()); pageIx = design.pages.length - 1; undoStack = []; renderGame(); };
-  }
-  if ($("#finish")) $("#finish").onclick = () => { design.finalized = true; sceneView = "board"; save(); renderGame();
-    addMsg("hoot", "Your sketch is finished! Here's how it looks on the real Board."); };
-  if (!titled) { setBusy(); return; }
+    </div></div>`;
   knobs.forEach((k, i) => wireKnob($("#knob" + i), i));
   $("#build").onclick = build;
   $("#amp").onclick = () => { if (!busy && who) { addMsg("kid", "Make it amazing!"); turns.push({ role: "kid", text: "Make it amazing!" }); ask("Make it amazing!", "amp"); } };
@@ -918,25 +705,20 @@ function wireKnob(el, i) {
   });
 }
 
-// ---------------------------------------------------------------- shelves
-function boxButton(d, sub, chip, chipClass) {
-  return `<button class="boxbtn" type="button" data-key="${esc(d._key)}"><canvas width="640" height="360" data-lid="${esc(d._key)}"></canvas>
-    ${chip ? `<em class="${esc(chipClass || "")}">${esc(chip)}</em>` : ""}<span>${esc(sub)}</span></button>`;
-}
-function paintAll(root, map) {
-  const go = () => root.querySelectorAll("canvas[data-lid]").forEach((c) => paintLid(c, map[c.dataset.lid], true));
-  go(); if (document.fonts) document.fonts.ready.then(go);
+// ---------------------------------------------------------------- ideas, notebooks, shelf
+const cover = (d) => { const p = palOf(d); return `<div class="cover" style="--a:${p[0]};--b:${p[1]};--c:${p[2]};--d:${p[3]}"><b>${esc(d.title || "Untitled idea")}</b></div>`; };
+function gcard(key, d, sub, chip) {
+  return `<button class="gcard" type="button" data-key="${esc(key)}">${cover(d)}${chip ? `<em>${esc(chip)}</em>` : ""}<span>${esc(sub)}</span></button>`;
 }
 function renderStarters() {
-  const el = $("#view-start"); const map = {};
-  const row = (s, h) => { const items = STARTERS.filter((x) => x.s === s); items.forEach((x) => (map[x.id] = { _key: x.id, title: x.t, palette: x.pal, motif: x.motif }));
-    return `<div><h3>${h}</h3><div class="plank">${items.map((x) => boxButton(map[x.id], x.p, x.s === "play" ? "Playable now" : x.s === "kid" ? "Our idea" : "")).join("")}</div>${s === "play" ? `<div class="playrow">${items.map((x) => `<a class="playlink" href="${PLAYER_URL}#${x.id}" target="_blank" rel="noopener">Play ${esc(x.t)} ▸</a>`).join("")}</div>` : ""}</div>`; };
-  el.innerHTML = row("play", "Games you can play now") + row("kid", "Our family's ideas") + row("idea", "More boxes to remix");
-  paintAll(el, map);
-  el.querySelectorAll(".boxbtn").forEach((b) => (b.onclick = () => {
+  const el = $("#view-start");
+  const row = (s, h) => { const items = STARTERS.filter((x) => x.s === s);
+    return `<div><h3>${h}</h3><div class="grid">${items.map((x) => gcard(x.id, { title: x.t, palette: x.pal }, x.p, "")).join("")}</div>${s === "play" ? `<div class="playrow">${items.map((x) => `<a class="playlink" href="${PLAYER_URL}#${x.id}" target="_blank" rel="noopener">Play ${esc(x.t)}</a>`).join("")}</div>` : ""}</div>`; };
+  el.innerHTML = row("play", "Play these now") + row("kid", "Our family's ideas") + row("idea", "More to remix");
+  el.querySelectorAll(".gcard").forEach((b) => (b.onclick = () => {
     const s = STARTERS.find((x) => x.id === b.dataset.key);
     selectTab("game");
-    if (!who) { quiet("note", "First pick who's designing — tap a name peg at the top."); return; }
+    if (!who) { quiet("note", "First tap your name at the top."); return; }
     fresh(true);
     design = { title: s.t, pitch: s.p, palette: s.pal, motif: s.motif, remixOf: s.id, pages: [newPage()] };
     renderGame();
@@ -945,54 +727,49 @@ function renderStarters() {
 }
 function renderShelf() {
   const el = $("#view-shelf");
-  if (!db) { el.innerHTML = `<div><h3>Our shelf</h3><p class="emptyshelf">Saved games appear here when this page is open in Claude.</p></div>`; return; }
-  if (shelfRows === undefined) { el.innerHTML = `<div><h3>Our shelf</h3><p class="emptyshelf">Dusting off the shelf…</p></div>`; return; }
+  const empty = (t) => { el.innerHTML = `<div><h3>Our shelf</h3><p class="sub">${t}</p></div>`; };
+  if (!db) return empty("Saved games appear here when this page is open in Claude.");
+  if (shelfRows === undefined) return empty("Looking on the shelf…");
   const boxes = shelfRows.filter((r) => r.status && r.status !== "drafting");
-  if (!boxes.length) { el.innerHTML = `<div><h3>Our shelf</h3><p class="emptyshelf">No boxes yet. Every idea is kept in your notebook; stamp one “Build it!” and the workshop turns it into a real Board game, with pieces you can 3D-print.</p></div>`; return; }
-  const map = {};
-  boxes.forEach((r) => (map[r.id] = { _key: r.id, title: r.title, palette: r.design?.palette, motif: r.design?.motif }));
-  el.innerHTML = `<div><h3>Our shelf</h3><div class="plank">${boxes.map((r) => boxButton(map[r.id], `${r.designerName || ""} · ${r.pitch || ""}`, statusTag(r.status), r.status)).join("")}</div>
+  if (!boxes.length) return empty("Nothing here yet. Every idea is kept in your notebook; tap “Build it!” on one and the workshop turns it into a real Board game, with pieces you can 3D-print.");
+  el.innerHTML = `<div><h3>Our shelf</h3><div class="grid">${boxes.map((r) => gcard(r.id, { title: r.title, palette: r.design?.palette }, `${r.designerName || ""} · ${r.pitch || ""}`, statusTag(r.status))).join("")}</div>
     ${boxes.filter((r) => r.suggestion).map((r) => `<p class="sug">Hoot's idea for ${esc(r.title)} after playtesting: ${esc(r.suggestion)}</p>`).join("")}</div>`;
-  paintAll(el, map);
-  el.querySelectorAll(".boxbtn").forEach((b) => (b.onclick = () => openDesign(shelfRows.find((r) => r.id === b.dataset.key))));
+  el.querySelectorAll(".gcard").forEach((b) => (b.onclick = () => openDesign(shelfRows.find((r) => r.id === b.dataset.key))));
 }
-// Each kid's notebook: every idea they've had, newest first, as sketchbook pages.
+// Each kid's notebook: every idea they've had, newest first, shown by its sketch.
 let bookOwner = null;
 function renderBooks() {
   const el = $("#view-books");
   const owner = bookOwner || who || "jack";
   const pegs = Object.entries(DESIGNERS).map(([id, d]) => `<button class="peg" type="button" data-book="${id}" aria-pressed="${id === owner}">${esc(id === "grownup" ? "Grown-ups" : d.name)}</button>`).join("");
-  const head = `<div class="bookbar"><span class="burn">Whose notebook?</span>${pegs}</div>`;
+  const title = owner === "grownup" ? "The grown-ups' notebook" : DESIGNERS[owner].name + "'s notebook";
+  const head = `<div class="who" role="group" aria-label="Whose notebook?">${pegs}</div>`;
   if (!db || shelfRows === undefined) {
-    el.innerHTML = head + `<div class="book"><h3>${esc(DESIGNERS[owner].name)}'s notebook</h3><p class="sub">${db ? "Opening the notebook…" : "Notebooks appear when this page is open in Claude."}</p></div>`;
+    el.innerHTML = head + `<div><h3>${esc(title)}</h3><p class="sub">${db ? "Opening the notebook…" : "Notebooks appear when this page is open in Claude."}</p></div>`;
   } else {
     const mine = shelfRows.filter((r) => (r.who || "grownup") === owner);
-    el.innerHTML = head + `<div class="book"><h3>${esc(owner === "grownup" ? "The grown-ups'" : DESIGNERS[owner].name + "'s")} notebook</h3>
-      <p class="sub">${mine.length ? `${mine.length} idea${mine.length === 1 ? "" : "s"} so far` : "Empty pages, waiting for the first idea. Design a game with Hoot and it lands here."}</p>
-      <div class="pages">${mine.map((r, i) => {
+    el.innerHTML = head + `<div><h3>${esc(title)}</h3>
+      <p class="sub">${mine.length ? `${mine.length} idea${mine.length === 1 ? "" : "s"} so far` : "Empty pages, waiting for the first idea. Make a game with Hoot and it lands here."}</p>
+      <div class="grid">${mine.map((r) => {
         const first = (r.turns || []).find((t) => t.role === "kid");
         const date = r.updatedAt ? new Date(r.updatedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "";
-        return `<button class="page" type="button" data-open="${esc(r.id)}" style="--tilt:${(i % 3 - 1) * 0.8}deg">
-          <canvas width="640" height="360" data-sketch="${esc(r.id)}"></canvas><b>${esc(r.title || "Untitled idea")}</b>
-          ${first ? `<span class="quote">“${esc(first.text.slice(0, 80))}”</span>` : ""}
-          <span class="meta"><span>${esc(date)}</span><em>${esc(statusTag(r.status || "drafting"))}</em></span></button>`;
+        return `<button class="gcard" type="button" data-open="${esc(r.id)}">
+          ${hasInk(r.design) ? `<canvas width="640" height="360" data-sketch="${esc(r.id)}"></canvas>` : cover({ title: r.title, palette: r.design?.palette })}
+          <b>${esc(r.title || "Untitled idea")}</b>${first ? `<span>“${esc(first.text.slice(0, 80))}”</span>` : ""}
+          <em>${esc(date)} · ${esc(statusTag(r.status || "drafting"))}</em></button>`;
       }).join("")}</div></div>`;
-    const draw = () => el.querySelectorAll("canvas[data-sketch]").forEach((c) => {
-      const r = mine.find((x) => x.id === c.dataset.sketch);
-      if (r && r.design) drawScene(c, r.design, r.design.finalized ? "board" : "sketch", true);
-    });
-    draw(); if (document.fonts) document.fonts.ready.then(draw);
+    el.querySelectorAll("canvas[data-sketch]").forEach((c) => { const r = mine.find((x) => x.id === c.dataset.sketch); if (r && r.design) drawScene(c, r.design); });
     el.querySelectorAll("[data-open]").forEach((b) => (b.onclick = () => openDesign(mine.find((r) => r.id === b.dataset.open))));
   }
   el.querySelectorAll("[data-book]").forEach((b) => (b.onclick = () => { bookOwner = b.dataset.book; renderBooks(); }));
 }
-
 function openDesign(r) {
-  sceneView = null; pageIx = 0; undoStack = [];
+  pageIx = 0; undoStack = [];
   designId = r.id; design = r.design || null; turns = r.turns || []; status = r.status || "drafting";
   if (r.who && DESIGNERS[r.who]) pickWho(r.who, true);
-  $("#log").innerHTML = "";
+  $("#log").innerHTML = ""; bub = { text: "", choices: [], onPick: null, note: "", you: "", thinking: false, idea: null };
   for (const t of turns.slice(-20)) quiet(t.role, t.text);
+  if (!bub.text) quiet("hoot", `Here's ${design && design.title ? design.title : "your idea"}. What should we change?`);
   selectTab("game"); renderGame();
 }
 
@@ -1012,13 +789,13 @@ async function save() {
 async function build() {
   if (!design) return;
   status = "queued"; await save(); renderGame();
-  quiet("note", "Stamped! The workshop designs the full rules, the printable pieces and the code, tests it, and puts it on the shelf when it's ready to play.");
   addMsg("hoot", "Your game is off to the workshop. I'll put it on the shelf when it's ready to play!");
+  quiet("note", "The workshop writes the full rules, the printable pieces and the code, and tests it.");
 }
 function fresh(silent) {
-  sceneView = null; pageIx = 0; undoStack = []; criticSeq++;
+  pageIx = 0; undoStack = []; criticSeq++;
   design = null; turns = []; designId = null; status = "drafting";
-  $("#log").innerHTML = "";
+  $("#log").innerHTML = ""; bub = { text: "", choices: [], onPick: null, note: "", you: "", thinking: false, idea: null };
   if (silent !== true) greet();
   renderGame();
 }
@@ -1026,17 +803,16 @@ function fresh(silent) {
 // ---------------------------------------------------------------- who & views
 function pickWho(id, silent) {
   who = id;
-  document.querySelectorAll(".peg").forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.who === id)));
+  document.querySelectorAll(".peg[data-who]").forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.who === id)));
   speakOn = id === "brooks" || id === "hastings";
-  $("#speak").setAttribute("aria-pressed", String(speakOn));
   if (!silent && !turns.length) greet();
   if (!silent) renderGame();
 }
 function greet() {
-  $("#log").innerHTML = "";
+  $("#log").innerHTML = ""; bub.you = "";
   const n = DESIGNERS[who]?.name;
-  if (!n) { quiet("note", "Tap a name peg at the top to start designing."); return; }
-  addMsg("hoot", `Hi ${n}! Let's make a game. Draw your idea in the sketchbook, or tell me: what should it be about?`,
+  if (!n) { addMsg("hoot", "Hi! I'm Hoot. Who's making a game today? Tap your name."); return; }
+  addMsg("hoot", `Hi${who === "grownup" ? "" : " " + n}! Draw your idea on the paper, or tell me: what should the game be about?`,
     [{ emoji: "🧪", label: "Potions" }, { emoji: "🐉", label: "Dragons" }, { emoji: "🍬", label: "Candy" }, { emoji: "🧚", label: "Fairies" }]);
 }
 function selectTab(name) {
@@ -1047,12 +823,11 @@ function selectTab(name) {
   if (name === "books") renderBooks();
   if (name === "shelf") renderShelf();
 }
-document.querySelectorAll(".peg").forEach((c) => (c.onclick = () => pickWho(c.dataset.who)));
+document.querySelectorAll(".peg[data-who]").forEach((c) => (c.onclick = () => pickWho(c.dataset.who)));
 $("#tab-game").onclick = () => selectTab("game");
 $("#tab-start").onclick = () => selectTab("start");
 $("#tab-shelf").onclick = () => selectTab("shelf");
 $("#tab-books").onclick = () => selectTab("books");
-$("#speak").onclick = () => { speakOn = !speakOn; $("#speak").setAttribute("aria-pressed", String(speakOn)); if (!speakOn) try { speechSynthesis.cancel(); } catch {} };
 $("#compose").addEventListener("submit", (e) => { e.preventDefault(); const t = $("#say").value; $("#say").value = ""; send(t); });
 $("#say").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#compose").requestSubmit(); } });
 
@@ -1071,7 +846,7 @@ renderGame();
     if (!$("#view-shelf").hidden) renderShelf();
     if (!$("#view-books").hidden) renderBooks();
     const mine = shelfRows.find((r) => r.id === designId);
-    if (mine && mine.status !== status) { status = mine.status; renderGame(); }
+    if (mine && mine.status !== status) { status = mine.status; safeRender(); }
   }, () => { clearTimeout(timer); shelfRows = []; });
 })();
 </script>
