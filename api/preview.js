@@ -29,9 +29,9 @@ export function check(code) {
   try { new Function("api", code); } catch (e) { return "syntax error: " + e.message; }
   return null;
 }
-async function ask(messages) {
+async function ask(messages, ms) {
   const res = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST", signal: AbortSignal.timeout(110_000),
+    method: "POST", signal: AbortSignal.timeout(ms),
     headers: { "content-type": "application/json", "x-api-key": process.env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01" },
     body: JSON.stringify({ model: MODEL, max_tokens: 9000, system: SYSTEM, messages }),
   });
@@ -49,10 +49,12 @@ export async function POST(request) {
     if (!(await underDailyLimit("preview", +(process.env.PREVIEW_DAILY_LIMIT || 30), MODEL, design.title || ""))) return json({ error: "rate_limited" }, 429);
     const brief = `Write the game sketch for this design.\nDesign (JSON): ${JSON.stringify(design)}\nThe kid's own words: ${JSON.stringify((Array.isArray(said) ? said : []).slice(-12))}`;
     const messages = [{ role: "user", content: brief }];
-    let code = await ask(messages), problem = check(code);
-    if (problem) {
+    const t0 = Date.now();
+    let code = await ask(messages, 100_000), problem = check(code);
+    const left = 112_000 - (Date.now() - t0);
+    if (problem && left > 20_000) {
       messages.push({ role: "assistant", content: code.slice(0, 20000) }, { role: "user", content: `That did not work: ${problem}. Reply with the corrected full code only.` });
-      code = await ask(messages); problem = check(code);
+      code = await ask(messages, left); problem = check(code);
     }
     if (problem) return json({ error: "bad_code", message: problem }, 502);
     return json({ code, model: MODEL });

@@ -6,9 +6,6 @@
   "functions": {
     "api/*.js": {
       "maxDuration": 120
-    },
-    "api/preview.js": {
-      "maxDuration": 300
     }
   }
 }
