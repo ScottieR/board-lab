@@ -5,13 +5,14 @@ import { createRecipeGame } from "./engine/runtime";
 import nightLights from "./recipes/night-lights";
 import nightLightsCamera from "./recipes/night-lights-camera";
 import peekPark from "./recipes/peek-park";
+import createFairyGarden, { meta as fairyGarden } from "./games/fairy-garden";
 import createFizzLab, { meta as fizzLab } from "./games/fizz-lab";
 import { createSandbox } from "./games/sandbox";
 import type { Game } from "./games/types";
 
 // Board Lab — a host for quick game prototypes.
 // Pick a prototype with the URL hash in the browser (#night-lights,
-// #night-lights-camera, #peek-park, #fizz-lab, #sandbox)
+// #night-lights-camera, #peek-park, #fizz-lab, #fairy-garden, #sandbox)
 // or with the pause menu's custom buttons on the device.
 
 // Three ways to write a game, all on the same engine (src/engine):
@@ -24,6 +25,7 @@ const GAMES: Record<string, () => Game> = {
   "night-lights-camera": () => createRecipeGame(nightLightsCamera),
   "peek-park": () => createRecipeGame(peekPark),
   "fizz-lab": createFizzLab,
+  "fairy-garden": createFairyGarden,
   sandbox: createSandbox,
 };
 const NAMES: Record<string, string> = {
@@ -31,6 +33,7 @@ const NAMES: Record<string, string> = {
   "night-lights-camera": nightLightsCamera.title,
   "peek-park": peekPark.title,
   "fizz-lab": fizzLab.title,
+  "fairy-garden": fairyGarden.title,
   sandbox: "Sandbox",
 };
 const DEFAULT_GAME = "night-lights";

@@ -66,6 +66,22 @@ export class Sfx {
     src.start();
   }
 
+  /**
+   * One soft note at `ratio` x the style's root, `when` seconds from now — for a
+   * game's own motifs (a plant's water tune, a parade). Stays in key like `play`.
+   */
+  note(ratio: number, dur = 0.25, type: OscillatorType = "sine", vol = 0.3, when = 0, slideTo?: number): void {
+    if (this.muted) return;
+    this.ensure();
+    this.tone(this.root * ratio, dur, type, vol, when, slideTo ? this.root * slideTo : undefined);
+  }
+  /** A soft breath of noise (rustles, sneezes, puffs). */
+  hiss(dur = 0.3, vol = 0.15, lowpass = 2400): void {
+    if (this.muted) return;
+    this.ensure();
+    this.noise(dur, vol, lowpass);
+  }
+
   play(name: SoundName, pitch = 1): void {
     if (this.muted) return;
     this.ensure();
