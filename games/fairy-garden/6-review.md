@@ -1,5 +1,90 @@
-CHANGES REQUESTED
+APPROVED
 
+# Fairy Garden — code review (stage 6, round 2)
+
+Re-reviewed `git diff bc8510c..HEAD -- src e2e` (commits 8371d47, f9d6d91) against the three round-1 must-fix
+items and the should-fixes the coder took on, and traced each fix for regressions. All three must-fix items
+are fixed, in pure functions with unit tests and e2e steps. Must fix is empty.
+
+## Checks (run by the reviewer at f9d6d91)
+
+- `npm run check`: tsc clean; 3 test files, 96 tests passed (73 Fairy Garden); vite build ok.
+- `python3 scripts/e2e.py`: PASS fairy-garden, fizz-lab, night-lights-camera, night-lights, peek-park (5 of 5).
+- `python3 scripts/touch_test.py`: 20 PASS, 0 FAIL ("ALL PASSED (built app)").
+- Reviewer's own sweep of `hopOutSpot` over the whole table and 50 px beyond it, every 10 px: 0 landings in a
+  release zone or within 100 px of an edge.
+- Not run: the `--player` variant. Nothing measured on a Board.
+
+## Must fix
+
+None.
+
+## Round-1 must-fix items: verified
+
+1. **Lantern gone with a guest inside** (`garden.ts` `carry`, `logic.ts` `lanternGone`, `hopOutSpot`): fixed.
+   After 8 s off the table the guest becomes a `Loose` at the lantern's last seen place, clamped at least
+   140-160 px in from the edges and walked out of the book zones, so it is clear of the seed dishes and not
+   released by accident. A finger can carry it; a returning lantern within 160 px takes it back. A tracking
+   flicker shorter than 8 s changes nothing. The loose guest still holds the clock, as every waiting guest
+   does, but someone at the table can now always clear it.
+2. **Tap and click bypass** (`tapMayWelcome`, `needsLantern`, `drawNudge`): fixed. No tap or click welcome
+   while the lantern is on the table or was seen in the last 2.5 s; the tap is answered with a rustle, a ring
+   and lights running to the lantern. Regression asked about: when the lantern really is gone the fallback
+   opens 2.5 s later, and with a lantern that was never placed `seenAt` is `-Infinity`, so it is open from
+   the start (the first e2e welcome and the touch run rely on this and pass). `seenAt` survives `resetNight`.
+3. **Instant release on a pad** (`restStep`, `REST_ARM_PX`): fixed. Resting counts only once the lantern has
+   moved 80 px from where the guest hopped in. Regression asked about: a deliberate rest is still possible
+   everywhere. `armed` latches, so the lantern does not have to leave the zone, only move 80 px (the zones are
+   280 px wide or more) and it may come back to the same pad; lifting inside the zone still releases at once.
+
+## Should-fix items taken on: verified
+
+- 1 ("Another night?" needs a quick tap after the prompt and one lap; stragglers go into the collection),
+  2 (welcome survives a 0.5 s lantern drop-out, distance measured from the last seen place), 4 (`canMove`
+  before `uproot`), 5 (Kaboomlet drops the running welcome and bumps the book), 6 (a piece set down, moved or
+  ticked under an open page folds it; a piece merely parked there does not), 7 (next night saved when the
+  parade starts, `Math.max` keeps it from going backwards), and `Object.hasOwn` in `loadSave`. All correct.
+
+## Should fix (new or still open; none blocks Gate B)
+
+1. **Resting on a pad while not yet armed is silent.** `garden.ts` `carry` / `render.ts` `drawCarried`.
+   With the guest picked up inside a zone (lantern parked on the pad side of S3 or H2), a child who simply
+   waits sees no ring and nothing happens until the lantern is moved or lifted. Not stuck, but it reads as
+   broken (codex 19). After about 1.5 s in a zone unarmed, show a hint: a run of lights from the lantern to
+   the book, like `drawNudge`.
+2. **"Another night?" is shown from 4 s but only works from 16 s.** `garden.ts` `enterPhase`, `logic.ts`
+   `anotherNightTap`. For twelve seconds a tap on the prompt does nothing but a tap ring. Show the prompt
+   when it starts working (`from: st.time + PARADE_LAP_S`), or answer early taps with a sound.
+3. **Lift inside a zone still releases at once, armed or not.** `garden.ts` `carry` (the `lifted` loop). A lift
+   is an `Ended` contact, which is also what a tracking drop-out looks like, so on hardware a flicker of a
+   lantern parked on the pad side of S3/H2 could still put the guest straight in the book. Wait for the
+   lift-latency and drop-out measurements on the Board; if drop-outs happen, require `armed` (or the lantern
+   still absent after 0.5 s) for a lift release too.
+4. **Carried over from round 1, not done:** show the target bed before the first drop (round-1 should fix 3);
+   per-frame garbage (round-1 should fix 8); the "Another night?" prompt over a piece parked above the book.
+
+## Nice
+
+- During the parade every finger down in a book zone is taken by the "Another night?" check before anything
+  else (`garden.ts` `finger`), so a loose guest sitting in a zone can only be picked up by touching its edge
+  outside the zone. A tap-welcomed guest from S3 spawns at (410, 900), just inside the near pad zone. Check
+  loose guests before the book tap.
+- Stragglers at "Another night?" are added to the collection but not to tonight's count or the parade; fine.
+- With custom pieces ON and the lantern down, every grab-and-release of a can or bottle within 300 px of a
+  rustling bloom plays the `needs-lantern` nudge. Harmless; listen for it on the Board.
+- `hushActive` in `render.ts` moves the Hush ripples to the bed for the frames the lantern flickers out.
+- Round-1 Nice items other than `Object.hasOwn` stand.
+
+## For the game-designer (unchanged from round 1)
+
+Deviation 1, potions and the Hush from the morning, is accepted. Design §8 needs amending, and the afternoon
+needs a twist of its own.
+
+---
+
+# Round 1
+
+Round 1 verdict: CHANGES REQUESTED
 # Fairy Garden — code review (stage 6, round 1)
 
 Reviewed: all of `src/games/fairy-garden/`, and `git diff origin/main` for `src/board/sim.ts`, `src/engine`,
