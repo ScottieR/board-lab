@@ -99,6 +99,14 @@ button:disabled { opacity: .45; cursor: default; }
 .pchip b { font: 800 15px var(--f); } .pchip small { color: var(--soft); font-size: 13px; }
 .decided { margin-top: 14px; }
 .decided ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.ready { margin-top: 14px; } .ready ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.ready li { font: 600 14px var(--f); color: var(--soft); } .ready li.ok { color: #9be8b0; }
+.looks { overflow: auto; align-items: start; }
+.lkgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; padding: 22px; max-width: 1200px; margin: 0 auto; }
+.lkcard { text-align: left; background: var(--bg); color: #fff; border-radius: 22px; padding: 14px 16px 16px; display: grid; gap: 6px; box-shadow: inset 0 0 0 2px rgba(255,255,255,.18); cursor: pointer; }
+.lkcard:hover, .lkcard:focus-visible { box-shadow: inset 0 0 0 3px var(--yellow); outline: none; }
+.lkcard svg { width: 100%; height: auto; } .lkcard b { font: 800 20px var(--f); } .lkcard span { font: 600 15px/1.3 var(--f); } .lkcard small { font: 500 13px/1.35 var(--f); opacity: .8; }
+.lkcard .sw { display: flex; gap: 6px; } .lkcard .sw u { width: 28px; height: 28px; border-radius: 50%; box-shadow: inset 0 0 0 2px rgba(255,255,255,.35); }
 .pvwrap { position: fixed; inset: 0; z-index: 50; background: #11142a; display: grid; grid-template-rows: auto 1fr; }
 .pvbar { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: #1b1f3a; flex-wrap: wrap; }
 .pvbar b { font: 800 18px var(--f); color: #fff; } .pvnote { flex: 1; font: 500 14px var(--f); color: var(--soft); min-width: 160px; }
@@ -615,6 +623,7 @@ function shade(hex, f) {
 }
 const PSPOT = [[3.4, 6.2], [12.2, 2.6], [8.2, 7.2], [3, 2.3], [13.2, 6.4], [7.6, 1.7], [5.6, 4.3], [10.6, 4.7]];
 const CSPOT = [[8.2, 4.3], [5.2, 1.9], [11.6, 7], [14, 4]];
+const boardSVGInner = (d) => boardSVG(d);
 function boardSVG(d) {
   const S = 26, OX = 241, OY = 70, C = 0.866, Z0 = -0.75;
   const iso = (x, y, z = 0) => [OX + (x - y) * C * S, OY + (x + y) * 0.5 * S - z * S];
@@ -721,7 +730,9 @@ function renderGame() {
       ${Array.isArray(d.review) && d.review.length ? `<div class="checks"><span class="cap">Hoot's checklist</span>${d.review.map((c) => `<span class="${c.pass ? "" : "no"}" title="${esc(c.why)}">${c.pass ? "✓" : "…"} ${esc(CHECK_NAMES[c.id] || c.id)}</span>`).join("")}</div>` : ""}
       ${knobs.length ? `<div class="dialrow">${knobs.map((k, i) => `<div class="dial"><div class="knob" role="slider" tabindex="0" id="knob${i}" data-i="${i}" aria-label="${esc(k.label)}" aria-valuemin="${+k.min || 0}" aria-valuemax="${+k.max || 10}" aria-valuenow="${+k.value || 5}"><i></i></div><output id="kv${i}">${+k.value || 5}</output><span>${esc(k.label)}</span></div>`).join("")}</div>` : ""}
     </details>
+    ${(() => { const steps = readySteps(d); return `<div class="ready"><span class="cap">Before the workshop builds it</span><ul>${steps.map((x) => `<li class="${x.ok ? "ok" : ""}">${x.ok ? "✓" : "○"} ${esc(x.t)}</li>`).join("")}</ul></div>`; })()}
     <div class="acts">
+      ${titled ? `<button class="btn ghost" type="button" id="look">${d.look ? "Change the look" : "Pick a look"}</button>` : ""}
       ${WEB && health.hoot ? `<button class="btn" type="button" id="pv">${design && design.preview ? "Play the preview" : "Play a preview"}</button>` : ""}
       <button class="btn" type="button" id="build">${esc(({ queued: "Send my changes", building: "Send my changes", designed: "Rebuild with my changes", ready: "Rebuild with my changes" })[status] || "Build it!")}</button>
       <button class="btn ghost" type="button" id="amp">Make it amazing</button>
@@ -740,7 +751,8 @@ function renderGame() {
     if ($("#drem")) $("#drem").onclick = () => { const list = design.decided.slice(); (design.removed = design.removed || []).push(list[decEdit]); list.splice(decEdit, 1); design.decided = list; done(); save(); };
   }
   if ($("#pv")) $("#pv").onclick = () => openPreview(false);
-  $("#build").onclick = build;
+  if ($("#look")) $("#look").onclick = () => openLooks();
+  $("#build").onclick = () => build();
   if ($("#copyw")) $("#copyw").onclick = async () => { const t = JSON.stringify({ id: designId, title: design.title, by: DESIGNERS[who]?.name, status, design: leanDesign(design), turns: turns.slice(-30) }, null, 1);
     try { await navigator.clipboard.writeText(t); buildNote = "Copied. Paste it to Claude."; } catch { buildNote = "Couldn't copy here."; }
     clearTimeout(buildTimer); buildTimer = setTimeout(() => { buildNote = ""; renderGame(); }, 4000); renderGame(); };
@@ -847,6 +859,44 @@ function openDesign(r) {
   selectTab("game"); renderGame();
 }
 
+// ---------------------------------------------------------------- pick a look, and the ready checklist
+const readySteps = (d) => [
+  { t: "Rules chosen with Hoot", ok: !!(d.coreVerb && d.howToWin && (d.decided || []).length >= 3) },
+  { t: "Look picked", ok: !!d.look },
+  { t: "Pieces named", ok: Array.isArray(d.pieces) && d.pieces.length > 0 && d.pieces.every((x) => x.role) },
+  ...(WEB && health.hoot ? [{ t: "Preview played", ok: !!(d.preview && d.preview.played) }] : []),
+];
+function looksPrompt() {
+  const d = DESIGNERS[who] || DESIGNERS.grownup;
+  return `You are an art director for a family tabletop game on the Board console (a 23.8-inch touch table, played by kids and parents). Offer THREE clearly different looks for this game so the family can pick the right feel. They must differ in mood, shape language and colour, not just hue. Each look is for ${d.name}, ${d.level}, but must also feel good to adults: polished, witty, never babyish.
+Game (JSON): ${JSON.stringify(leanDesign(design))}
+Reply with ONLY this JSON: {"looks": [{"name": "2-3 words", "mood": "6-10 words a kid can say", "palette": ["#deep background", "#bright accent", "#second accent", "#light glow"], "shapes": "how things are drawn, 8-14 words (round and puffy, cut paper, chunky blocks, glowing glass...)", "type": "the lettering feel, 4-8 words", "pieceHalo": "what glows around a piece on the table, 6-12 words", "sound": "what it sounds like, 4-8 words"}]} with exactly 3 looks. Use real hex colours with enough contrast that white text on the first colour is readable.`;
+}
+async function openLooks() {
+  if (!design || !design.title || busy) return;
+  if (!sample) { quiet("note", "Hoot isn't connected here yet."); return; }
+  const ov = document.createElement("div"); ov.className = "pvwrap"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-label", "Pick a look");
+  ov.innerHTML = `<div class="pvbar"><b>Pick a look for ${esc(design.title)}</b><span class="pvnote">Which feels right? The preview and the final game use it.</span><button class="btn" type="button" id="lk-close">Back to Hoot</button></div><div class="pvbody looks"><p class="pvwait">Hoot is sketching three looks…</p></div>`;
+  document.body.appendChild(ov);
+  const close = () => { ov.remove(); safeRender(); }; ov.querySelector("#lk-close").onclick = close;
+  const body = ov.querySelector(".pvbody");
+  try {
+    const out = await sample.json(looksPrompt(), { modelTier: "default", cache: false });
+    const looks = (out && Array.isArray(out.looks) ? out.looks : []).filter((l) => l && l.name && Array.isArray(l.palette) && l.palette.filter((c) => HEX.test(c)).length >= 4).slice(0, 3);
+    if (looks.length < 2 || !document.body.contains(ov)) throw new Error("no looks");
+    body.innerHTML = `<div class="lkgrid">${looks.map((l, i) => `<button class="lkcard" type="button" data-i="${i}" style="--bg:${esc(l.palette[0])}">
+      <svg viewBox="0 44 640 386" aria-hidden="true">${boardSVGInner({ ...design, palette: l.palette })}</svg>
+      <b>${esc(l.name)}</b><span>${esc(l.mood || "")}</span><small>${esc(l.shapes || "")}</small>
+      <i class="sw">${l.palette.slice(0, 4).map((c) => `<u style="background:${esc(c)}"></u>`).join("")}</i></button>`).join("")}</div>`;
+    body.querySelectorAll(".lkcard").forEach((b) => (b.onclick = () => {
+      const l = looks[+b.dataset.i], pal = l.palette.filter((c) => HEX.test(c)).slice(0, 4);
+      design.palette = pal; design.look = { name: String(l.name).slice(0, 40), mood: String(l.mood || "").slice(0, 100), shapes: String(l.shapes || "").slice(0, 120), type: String(l.type || "").slice(0, 80), pieceHalo: String(l.pieceHalo || "").slice(0, 120), sound: String(l.sound || "").slice(0, 80) };
+      if (design.preview) design.preview.stale = true;
+      save(); close(); addMsg("hoot", `Love it: ${design.look.name}. ${design.look.mood}. I'll use it in the preview and the build.`);
+    }));
+  } catch { body.innerHTML = `<p class="pvwait">Hoot couldn't sketch the looks. Close this and try again.</p>`; }
+}
+
 // ---------------------------------------------------------------- play a preview
 // Claude writes a quick playable sketch of the design; it runs on the real player with the simulated
 // pieces, inside a sandboxed iframe with no access to this site's cookies or data.
@@ -871,7 +921,7 @@ async function openPreview(again) {
     if (!document.body.contains(ov)) return;
     const f = document.createElement("iframe"); f.setAttribute("sandbox", "allow-scripts"); f.title = "Game preview"; f.srcdoc = playerHtml;
     const send = () => { try { f.contentWindow.postMessage({ type: "board-preview", code: design.preview.code }, "*"); } catch {} };
-    f.onload = () => { send(); setTimeout(send, 700); };
+    f.onload = () => { send(); setTimeout(send, 700); design.preview.played = true; save(); };
     body.innerHTML = ""; body.appendChild(f);
     note.textContent = "A quick sketch, not the finished game. Use the piece tray at the bottom to try pieces.";
   } catch (e) {
@@ -893,8 +943,15 @@ async function save() {
   } catch { /* keep designing; the next save retries */ }
 }
 let buildNote = "", buildTimer = 0;
-async function build() {
+async function build(force) {
   if (!design) return;
+  const missing = readySteps(design).filter((x) => !x.ok);
+  if (!force && status === "drafting" && missing.length) {
+    addMsg("hoot", `Almost! Still open: ${missing.map((x) => x.t.toLowerCase()).join(", ")}. The more we check now, the closer the first build is to what you imagine.`,
+      [{ label: "Build anyway" }, ...(design.look ? [] : [{ label: "Pick a look" }]), ...(WEB && health.hoot && !(design.preview && design.preview.played) ? [{ label: "Play a preview" }] : [])],
+      (c) => { if (c.label === "Build anyway") build(true); else if (c.label === "Pick a look") openLooks(); else openPreview(false); });
+    return;
+  }
   const again = status !== "drafting";
   status = "queued"; await save();
   buildNote = again ? "Sent! The workshop has your latest changes." : "Sent to the workshop!";

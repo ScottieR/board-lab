@@ -12,6 +12,8 @@ Rules for a good sketch:
 - Make the ONE core move from the design (coreVerb) work with the pieces: turning = orientation, holding = isTouched, sliding = x/y, placing = placed/lifted, together = distance between two pieces. Everything else stays simple. The kid's must-keep ideas and decisions must be visible in the game.
 - Show a clear goal and instant feedback in the first 5 seconds (text on screen, sounds, a meter filling, sparks). Draw everything with canvas shapes and text in the design's palette; big shapes, big readable text (40px or more), nothing tiny. No images, no network, no DOM, no timers, no eval, no globals other than api. Draw only inside the 1920x1080 board.
 - It must also work with only fingers (taps and drags) when no pieces are on the table, so a kid can try it at once: show a hint when nothing is happening.
+- Use the design's palette and design.look (mood, shapes, pieceHalo, sound) if present: draw a soft halo ring around every piece in the look's halo style, and match sounds to its mood.
+- Board's own rules: confirm a placement with a sound and a visual (hold about 200 ms to confirm); never snap a piece mid-slide; never silently reject a move (show a red outline and a short reason, never move the piece for the player); show a clear glowing target for where to place things; don't need two things at once; the first 30 seconds should be one easy Place or Turn with a big success; a turn of 5 degrees tolerance is forgiving, 1 degree is broken.
 - Keep it under 300 lines. Make it feel like a toy first, and a game second: no losing, no game-over screens.
 
 Here is a tiny example of the shape (a different game):
