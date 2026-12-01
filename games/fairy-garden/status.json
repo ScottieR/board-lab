@@ -1,9 +1,9 @@
 {
-  "stage": 4,
+  "stage": 5,
   "round": 1,
   "gates": {
     "concept": true,
-    "taste": false,
+    "taste": true,
     "build": false,
     "tests": false
   },
@@ -28,5 +28,6 @@
     "games/fairy-garden/frames/b-gouache-afternoon.html",
     "games/fairy-garden/frames/c-clay-terrarium.html"
   ],
-  "waitingOn": "Gate S: Scottie picks a style frame (A, B or C)"
+  "waitingOn": "Gate S: Scottie picks a style frame (A, B or C)",
+  "style": "c-clay-terrarium"
 }
