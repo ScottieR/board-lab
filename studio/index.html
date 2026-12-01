@@ -99,6 +99,11 @@ button:disabled { opacity: .45; cursor: default; }
 .pchip b { font: 800 15px var(--f); } .pchip small { color: var(--soft); font-size: 13px; }
 .decided { margin-top: 14px; }
 .decided ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.pvwrap { position: fixed; inset: 0; z-index: 50; background: #11142a; display: grid; grid-template-rows: auto 1fr; }
+.pvbar { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: #1b1f3a; flex-wrap: wrap; }
+.pvbar b { font: 800 18px var(--f); color: #fff; } .pvnote { flex: 1; font: 500 14px var(--f); color: var(--soft); min-width: 160px; }
+.pvbody { min-height: 0; display: grid; } .pvbody iframe { width: 100%; height: 100%; border: 0; background: #000; }
+.pvwait { align-self: center; justify-self: center; color: #fff; font: 600 22px var(--f); text-align: center; padding: 24px; }
 .dchip { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
 .dchip.add { opacity: .75; }
 .decided .cap small { font-weight: 500; opacity: .7; text-transform: none; letter-spacing: 0; }
@@ -256,7 +261,7 @@ let pen = 0, erasing = false, pageIx = 0, undoStack = [], drawingNow = false, pe
 const newPage = () => ({ id: "p" + Date.now().toString(36), at: Date.now(), strokes: [], notes: [], read: true });
 const curPage = () => { if (!design) design = {}; if (!Array.isArray(design.pages) || !design.pages.length) design.pages = [newPage()]; pageIx = Math.min(pageIx, design.pages.length - 1); return design.pages[pageIx]; };
 const hasInk = (d) => !!(d && Array.isArray(d.pages) && d.pages.some((p) => p.strokes && p.strokes.length));
-const leanDesign = (d) => { if (!d) return {}; const { pages, review, ...lean } = d;
+const leanDesign = (d) => { if (!d) return {}; const { pages, review, preview, ...lean } = d;
   if (Array.isArray(lean.characters)) lean.characters = lean.characters.map((c) => { if (!c) return c; const { art, ...rest } = c; return rest; });
   return lean; };
 const CHECK_NAMES = { verb: "One clear move", turns: "No waiting", failure: "Funny fails", learning: "Learning in the move", ethics: "Fair and kind", ages: "Big and little" };
@@ -717,6 +722,7 @@ function renderGame() {
       ${knobs.length ? `<div class="dialrow">${knobs.map((k, i) => `<div class="dial"><div class="knob" role="slider" tabindex="0" id="knob${i}" data-i="${i}" aria-label="${esc(k.label)}" aria-valuemin="${+k.min || 0}" aria-valuemax="${+k.max || 10}" aria-valuenow="${+k.value || 5}"><i></i></div><output id="kv${i}">${+k.value || 5}</output><span>${esc(k.label)}</span></div>`).join("")}</div>` : ""}
     </details>
     <div class="acts">
+      ${WEB && health.hoot ? `<button class="btn" type="button" id="pv">${design && design.preview ? "Play the preview" : "Play a preview"}</button>` : ""}
       <button class="btn" type="button" id="build">${esc(({ queued: "Send my changes", building: "Send my changes", designed: "Rebuild with my changes", ready: "Rebuild with my changes" })[status] || "Build it!")}</button>
       <button class="btn ghost" type="button" id="amp">Make it amazing</button>
       <button class="btn text" type="button" id="fresh">New game</button>
@@ -733,6 +739,7 @@ function renderGame() {
       done(); save(); };
     if ($("#drem")) $("#drem").onclick = () => { const list = design.decided.slice(); (design.removed = design.removed || []).push(list[decEdit]); list.splice(decEdit, 1); design.decided = list; done(); save(); };
   }
+  if ($("#pv")) $("#pv").onclick = () => openPreview(false);
   $("#build").onclick = build;
   if ($("#copyw")) $("#copyw").onclick = async () => { const t = JSON.stringify({ id: designId, title: design.title, by: DESIGNERS[who]?.name, status, design: leanDesign(design), turns: turns.slice(-30) }, null, 1);
     try { await navigator.clipboard.writeText(t); buildNote = "Copied. Paste it to Claude."; } catch { buildNote = "Couldn't copy here."; }
@@ -838,6 +845,38 @@ function openDesign(r) {
   for (const t of turns.slice(-20)) quiet(t.role, t.text);
   if (!bub.text) quiet("hoot", `Here's ${design && design.title ? design.title : "your idea"}. What should we change?`);
   selectTab("game"); renderGame();
+}
+
+// ---------------------------------------------------------------- play a preview
+// Claude writes a quick playable sketch of the design; it runs on the real player with the simulated
+// pieces, inside a sandboxed iframe with no access to this site's cookies or data.
+let playerHtml = null;
+async function openPreview(again) {
+  if (!design || !design.title) return;
+  const ov = document.createElement("div"); ov.className = "pvwrap"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-label", "Preview of " + design.title);
+  ov.innerHTML = `<div class="pvbar"><b>${esc(design.title)}</b><span class="pvnote"></span><button class="btn ghost" type="button" id="pv-again">Make it again</button><button class="btn" type="button" id="pv-close">Back to Hoot</button></div><div class="pvbody"><p class="pvwait">Hoot is building a quick playable sketch. This takes about a minute.</p></div>`;
+  document.body.appendChild(ov);
+  const close = () => { ov.remove(); document.removeEventListener("keydown", esc2); safeRender(); }, esc2 = (e) => { if (e.key === "Escape") close(); };
+  document.addEventListener("keydown", esc2);
+  ov.querySelector("#pv-close").onclick = close;
+  ov.querySelector("#pv-again").onclick = () => { close(); openPreview(true); };
+  const body = ov.querySelector(".pvbody"), note = ov.querySelector(".pvnote");
+  try {
+    if (again || !(design.preview && design.preview.code)) {
+      const said = turns.filter((t) => t.role === "kid").map((t) => t.text);
+      const out = await api("/api/preview", { method: "POST", body: { design: leanDesign(design), said } });
+      design.preview = { code: out.code, at: Date.now() }; save();
+    }
+    playerHtml ??= await (await fetch("/play/")).text();
+    if (!document.body.contains(ov)) return;
+    const f = document.createElement("iframe"); f.setAttribute("sandbox", "allow-scripts"); f.title = "Game preview"; f.srcdoc = playerHtml;
+    const send = () => { try { f.contentWindow.postMessage({ type: "board-preview", code: design.preview.code }, "*"); } catch {} };
+    f.onload = () => { send(); setTimeout(send, 700); };
+    body.innerHTML = ""; body.appendChild(f);
+    note.textContent = "A quick sketch, not the finished game. Use the piece tray at the bottom to try pieces.";
+  } catch (e) {
+    body.innerHTML = `<p class="pvwait">${e && e.code === "rate_limited" ? "Hoot needs a breather. Try again in a little while." : "Hoot couldn't finish the sketch. Tap “Make it again”."}</p>`;
+  }
 }
 
 // ---------------------------------------------------------------- saving & building

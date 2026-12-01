@@ -1,0 +1,60 @@
+import { fail, gate, json, underDailyLimit } from "./_lib.js";
+import { EXAMPLE } from "./_preview_example.js";
+// "Play a preview": Claude writes a small playable sketch of a kid's design. The Studio runs it in a sandboxed iframe on the player.
+const MODEL = process.env.PREVIEW_MODEL || process.env.HOOT_MODEL || "claude-sonnet-5-5";
+
+const SYSTEM = `You write small, fun, playable game sketches for the Board console, a 23.8-inch touch table (1920x1080, y down) that senses fingers and physical pieces. Reply with ONLY the JavaScript body of a function, no code fences and no prose. The body receives one argument, \`api\`, and must end with \`return { title, update(input, dt), draw(ctx) }\`.
+
+api: { W: 1920, H: 1080, roleOf(glyphId) -> 0,1,2.. stable index per distinct piece in order of first appearance, sfx.note(freq, seconds, "sine"|"triangle"|"square"|"sawtooth", volume<=0.15), rand() }.
+input (every frame; one-shot lists are cleared after each update): input.pieces and input.fingers (arrays of contacts), input.placed, input.lifted, input.grabbed, input.released (pieces set down, picked up, touched by a hand, let go), input.taps (finger down), input.clicks (a tap on or next to a piece: {contact, count}), input.ticks ({contact, steps}: +1 or -1 per notch as a piece turns). A contact is {x, y, orientation (degrees, 0-359, how far the piece is turned), glyphId (0 = finger, 1+ = piece), isTouched (a hand is holding it)}. dt is seconds.
+
+Rules for a good sketch:
+- Make the ONE core move from the design (coreVerb) work with the pieces: turning = orientation, holding = isTouched, sliding = x/y, placing = placed/lifted, together = distance between two pieces. Everything else stays simple. The kid's must-keep ideas and decisions must be visible in the game.
+- Show a clear goal and instant feedback in the first 5 seconds (text on screen, sounds, a meter filling, sparks). Draw everything with canvas shapes and text in the design's palette; big shapes, big readable text (40px or more), nothing tiny. No images, no network, no DOM, no timers, no eval, no globals other than api. Draw only inside the 1920x1080 board.
+- It must also work with only fingers (taps and drags) when no pieces are on the table, so a kid can try it at once: show a hint when nothing is happening.
+- Keep it under 300 lines. Make it feel like a toy first, and a game second: no losing, no game-over screens.
+
+Here is a tiny example of the shape (a different game):
+${EXAMPLE}`;
+
+function clean(text) {
+  let t = String(text).trim().replace(/^```(?:javascript|js)?\s*/i, "").replace(/```\s*$/, "").trim();
+  if (/^function\s*\(\s*api\s*\)\s*\{/.test(t)) t = t.replace(/^function\s*\(\s*api\s*\)\s*\{/, "").replace(/\}\s*$/, "");
+  return t;
+}
+export function check(code) {
+  if (code.length < 200 || code.length > 60000) return "the code is the wrong size";
+  if (!/return\s*\{/.test(code)) return "it must end with return { title, update, draw }";
+  if (/\b(fetch|XMLHttpRequest|WebSocket|eval|importScripts|localStorage|document\.|window\.|parent\b|top\b)/.test(code)) return "it uses something that is not allowed";
+  try { new Function("api", code); } catch (e) { return "syntax error: " + e.message; }
+  return null;
+}
+async function ask(messages) {
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST", signal: AbortSignal.timeout(110_000),
+    headers: { "content-type": "application/json", "x-api-key": process.env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01" },
+    body: JSON.stringify({ model: MODEL, max_tokens: 9000, system: SYSTEM, messages }),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (res.status === 429 || res.status === 529) throw Object.assign(new Error("rate_limited"), { status: 429 });
+  if (!res.ok) throw Object.assign(new Error(body?.error?.message || `Claude answered ${res.status}`), { status: 502 });
+  return clean((body.content || []).filter((p) => p.type === "text").map((p) => p.text).join(""));
+}
+export async function POST(request) {
+  const locked = gate(request); if (locked) return locked;
+  try {
+    if (!process.env.ANTHROPIC_API_KEY) return json({ error: "not_configured", message: "Set ANTHROPIC_API_KEY in Vercel." }, 503);
+    const { design, said } = await request.json();
+    if (!design || typeof design !== "object" || JSON.stringify(design).length > 80000) return json({ error: "bad_request" }, 400);
+    if (!(await underDailyLimit("preview", +(process.env.PREVIEW_DAILY_LIMIT || 30), MODEL, design.title || ""))) return json({ error: "rate_limited" }, 429);
+    const brief = `Write the game sketch for this design.\nDesign (JSON): ${JSON.stringify(design)}\nThe kid's own words: ${JSON.stringify((Array.isArray(said) ? said : []).slice(-12))}`;
+    const messages = [{ role: "user", content: brief }];
+    let code = await ask(messages), problem = check(code);
+    if (problem) {
+      messages.push({ role: "assistant", content: code.slice(0, 20000) }, { role: "user", content: `That did not work: ${problem}. Reply with the corrected full code only.` });
+      code = await ask(messages); problem = check(code);
+    }
+    if (problem) return json({ error: "bad_code", message: problem }, 502);
+    return json({ code, model: MODEL });
+  } catch (e) { return fail(e); }
+}

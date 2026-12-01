@@ -8,6 +8,7 @@ import peekPark from "./recipes/peek-park";
 import createFairyGarden, { meta as fairyGarden } from "./games/fairy-garden";
 import createFizzLab, { meta as fizzLab } from "./games/fizz-lab";
 import { createSandbox } from "./games/sandbox";
+import { createPreview } from "./games/preview";
 import type { Game } from "./games/types";
 
 // Board Lab — a host for quick game prototypes.
@@ -37,6 +38,15 @@ const NAMES: Record<string, string> = {
   sandbox: "Sandbox",
 };
 const DEFAULT_GAME = "night-lights";
+
+// The Studio's "Play a preview": a sandboxed iframe posts the sketch's code, and it runs here.
+const preview = createPreview();
+window.addEventListener("message", (e) => {
+  const d = e.data as { type?: string; code?: unknown } | null;
+  if (!d || d.type !== "board-preview" || typeof d.code !== "string" || e.source !== window.parent) return;
+  preview.load(d.code);
+  game = preview; currentId = "preview";
+});
 
 const space = createSpace(document.getElementById("game") as HTMLCanvasElement);
 const input = startInput(space);
