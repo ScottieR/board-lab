@@ -27,3 +27,9 @@ from the page's Share menu). Source: `studio/index.html` — republish with the 
 | `suggestion` | playtest-coach (stage 9) | "make it more fun?" idea shown on the shelf |
 
 The `create-game` skill reads queued rows with the ArtifactData tool (`query` where `status == "queued"`).
+
+## Before Build (added Dec 2026)
+The game card shows a "Before the workshop builds it" checklist: rules chosen, look picked, **pieces designed**, preview played.
+- **Pick a look** (`design.look`, `design.palette`): three looks from Hoot; the preview and the build use the pick.
+- **Design the pieces** (`design.pieces[i].look3d`): per piece a card with category (Pawn/Action/Reaction), a side and top sketch, what shows on the table, what Board senses, print notes, reuse in other games, and automatic checks against `pieces/measurements.json`-style limits (fit over the base, height, nose for turning, grip for hold, no collars on Arcade pieces, bare glyph). Sizes are placeholders until we measure the real pieces.
+- **Play a preview** (website only): Claude writes a quick sketch that runs on the player in a sandboxed iframe.
