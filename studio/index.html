@@ -197,6 +197,7 @@ button:focus-visible, textarea:focus-visible, [role="slider"]:focus-visible { ou
 .checks h4 { flex-basis: 100%; margin: 0 0 2px; font: 700 12px var(--body); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-soft); }
 .ck { font: 700 12px var(--body); padding: 3px 8px; border-radius: 999px; border: 1.5px solid #9bbf9f; color: #2f6b3a; }
 .ck.no { border-color: #e0b3ae; color: #a3392f; }
+.playrow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .playlink { justify-self: start; font: 700 14px var(--body); color: #2c2614; background: var(--sticky); padding: 6px 12px; border-radius: 999px; text-decoration: none; }
 .finish { border: none; cursor: pointer; font: 700 15px var(--body); padding: 11px 16px; border-radius: 999px; background: var(--sticky); color: #2c2614; }
 
@@ -284,6 +285,7 @@ const DESIGNERS = {
     focus: "A family game for ages 5, 7 and 10 plus parents: one clear equalizer so everyone matters, depth for the 10-year-old, an important job for the 5-year-old." },
 };
 const OUR_PIECES = "Board Arcade (8 chunky pieces that come with the console); Board Bases (6 plain bases — we 3D-print our own toppers on them); fingers (anyone can play with a finger)";
+const PLAYER_URL = "https://claude.ai/artifact/5oiMpigKpBw9vJjwd52c2o";
 const STARTERS = [
   { id: "night-lights", t: "Night Lights", p: "Turn your lantern to find critters hiding in the dark garden.", s: "play", pal: ["#1d3b33", "#ffd166", "#7bdff2", "#fff1a8"], motif: "beams" },
   { id: "peek-park", t: "Peek Park", p: "Slide a magnifying glass to spot the wanted characters first.", s: "play", pal: ["#6f9b4f", "#ef6f6c", "#5b8def", "#fff4c2"], motif: "lens" },
@@ -919,7 +921,7 @@ function paintAll(root, map) {
 function renderStarters() {
   const el = $("#view-start"); const map = {};
   const row = (s, h) => { const items = STARTERS.filter((x) => x.s === s); items.forEach((x) => (map[x.id] = { _key: x.id, title: x.t, palette: x.pal, motif: x.motif }));
-    return `<div><h3>${h}</h3><div class="plank">${items.map((x) => boxButton(map[x.id], x.p, x.s === "play" ? "Playable now" : x.s === "kid" ? "Our idea" : "")).join("")}</div></div>`; };
+    return `<div><h3>${h}</h3><div class="plank">${items.map((x) => boxButton(map[x.id], x.p, x.s === "play" ? "Playable now" : x.s === "kid" ? "Our idea" : "")).join("")}</div>${s === "play" ? `<div class="playrow">${items.map((x) => `<a class="playlink" href="${PLAYER_URL}#${x.id}" target="_blank" rel="noopener">Play ${esc(x.t)} ▸</a>`).join("")}</div>` : ""}</div>`; };
   el.innerHTML = row("play", "Games you can play now") + row("kid", "Our family's ideas") + row("idea", "More boxes to remix");
   paintAll(el, map);
   el.querySelectorAll(".boxbtn").forEach((b) => (b.onclick = () => {
