@@ -13,10 +13,13 @@
     "e2e": "python3 scripts/e2e.py",
     "pieces": "node scripts/build-pieces.mjs",
     "check": "tsc && vitest run && vite build",
-    "touch": "python3 scripts/touch_test.py"
+    "touch": "python3 scripts/touch_test.py",
+    "site": "vite build && node scripts/build-player.mjs && node scripts/build-site.mjs"
   },
   "dependencies": {
-    "@board.fun/web-sdk": "^1.0.0-beta.5"
+    "@board.fun/web-sdk": "^1.0.0-beta.5",
+    "@vercel/blob": "^2.9.0",
+    "postgres": "^3.4.5"
   },
   "devDependencies": {
     "@board.fun/web-pack": "^1.0.0-beta.3",
@@ -25,5 +28,8 @@
     "typescript": "~5.6.2",
     "vite": "^6.0.0",
     "vitest": "^2.1.9"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }
