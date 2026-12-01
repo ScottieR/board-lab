@@ -25,6 +25,8 @@
 | `DATABASE_URL` | set by connecting the project's own Neon database |
 | `BLOB_READ_WRITE_TOKEN` or `BLOB_STORE_ID` | set by connecting the Blob store |
 
+Workshop (building queued games without copy-paste): `WORKSHOP_TOKEN` (a long random string; the build agent sends it as `Authorization: Bearer …` to `/api/workshop` to read queued designs and report status) and, optionally, `WORKSHOP_WEBHOOK` (+ `WORKSHOP_WEBHOOK_AUTH`) which the site calls the moment someone taps Build it!, so the agent starts at once instead of on its next poll.
+
 Optional: `HOOT_DAILY_LIMIT` (default 400 calls/day), `ART_DAILY_LIMIT` (default 40 images/day,
 about US$0.13 each), `HOOT_MODEL`, `HOOT_MODEL_QUICK`, `ART_MODEL`.
 

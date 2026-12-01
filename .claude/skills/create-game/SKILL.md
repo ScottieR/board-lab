@@ -23,6 +23,7 @@ workspace `games/<id>/`, so any stage can be re-run and every decision is review
   Studio's `designs` collection with the ArtifactData tool (`action: "list"`, collection `designs`, the
   Studio URL). Take designs whose `status` is `"queued"`. Set each to `"building"` (ArtifactData
   `update`) before starting, so the kids see it moving.
+- **From the website** (board.scottieryan.com): with `WORKSHOP_TOKEN` in the environment, `curl -H "Authorization: Bearer $WORKSHOP_TOKEN" https://board.scottieryan.com/api/workshop` lists queued designs (`{id, data}`; `data.design` is the Studio design). Report progress with `POST /api/workshop {"id", "status": "building"|"designed"|"ready"|"stuck", "note": "one kid-friendly line", "play": "<player hash>", "summary", "stls"}`. Set `building` first, then `ready` with `play` when merged.
 - **From chat**: write the user's idea verbatim as the brief.
 - Pick a kebab-case `<id>`; copy `games/_template/` to `games/<id>/`; fill `brief.md` with the kid's
   words, name, age, the pieces they assigned, and any drawings/voice notes. Create a branch `game/<id>`.
