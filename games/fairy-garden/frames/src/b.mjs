@@ -312,7 +312,7 @@ export function build() {
   s += `<g transform="translate(${BEDS.H1.x - 2},${BEDS.H1.y + 44}) scale(1.4)">${snoozle()}</g>`;
   const e = edge(), t = tray();
   s += e + t + `<g transform="rotate(180 960 540)">${e}${t}</g>`;
-  s += `<rect width="${W}" height="${H}" filter="url(#brush)" style="mix-blend-mode:soft-light" opacity=".55"/>`;
+  s += `<rect width="${W}" height="${H}" filter="url(#brush)" style="mix-blend-mode:soft-light" opacity=".38"/>`;
   s += `<rect width="${W}" height="${H}" filter="url(#brush2)" style="mix-blend-mode:multiply" opacity=".14"/>`;
   s += `<rect width="${W}" height="${H}" filter="url(#tooth)" style="mix-blend-mode:multiply" opacity=".5"/>`;
   for (const p of Object.values(PIECES)) s += piece(p.kind, p.x, p.y, p.a, { shadow: "rgba(38,44,96,0.42)", glow: "#fff6c0", glowOpacity: 0.7 });
