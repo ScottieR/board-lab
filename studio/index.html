@@ -107,6 +107,13 @@ button:disabled { opacity: .45; cursor: default; }
 .lkcard:hover, .lkcard:focus-visible { box-shadow: inset 0 0 0 3px var(--yellow); outline: none; }
 .lkcard svg { width: 100%; height: auto; } .lkcard b { font: 800 20px var(--f); } .lkcard span { font: 600 15px/1.3 var(--f); } .lkcard small { font: 500 13px/1.35 var(--f); opacity: .8; }
 .lkcard .sw { display: flex; gap: 6px; } .lkcard .sw u { width: 28px; height: 28px; border-radius: 50%; box-shadow: inset 0 0 0 2px rgba(255,255,255,.35); }
+.pcgrid { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
+.pccard { display: grid; grid-template-columns: 124px 1fr; gap: 14px; background: #1b1f3a; color: #fff; border-radius: 22px; padding: 14px 16px; box-shadow: inset 0 0 0 2px rgba(255,255,255,.12); }
+.pcart svg { width: 124px; height: auto; background: rgba(255,255,255,.06); border-radius: 14px; }
+.pctxt { display: grid; gap: 6px; min-width: 0; align-content: start; } .pctxt b { font: 800 18px var(--f); } .pctxt b small { display: block; font: 500 13px var(--f); opacity: .75; }
+.pctxt p { margin: 0; font: 500 14px/1.35 var(--f); } .pctxt .cap { display: block; }
+.pcchk { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 3px; } .pcchk li { font: 600 13px/1.3 var(--f); color: #9be8b0; } .pcchk li.no { color: #ffc069; }
+@media (max-width: 520px) { .pccard { grid-template-columns: 1fr; } }
 .pvwrap { position: fixed; inset: 0; z-index: 50; background: #11142a; display: grid; grid-template-rows: auto 1fr; }
 .pvbar { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: #1b1f3a; flex-wrap: wrap; }
 .pvbar b { font: 800 18px var(--f); color: #fff; } .pvnote { flex: 1; font: 500 14px var(--f); color: var(--soft); min-width: 160px; }
@@ -732,6 +739,7 @@ function renderGame() {
     </details>
     ${(() => { const steps = readySteps(d); return `<div class="ready"><span class="cap">Before the workshop builds it</span><ul>${steps.map((x) => `<li class="${x.ok ? "ok" : ""}">${x.ok ? "✓" : "○"} ${esc(x.t)}</li>`).join("")}</ul></div>`; })()}
     <div class="acts">
+      ${titled && (d.pieces || []).length ? `<button class="btn ghost" type="button" id="pcs">${(d.pieces || []).every((x) => x.look3d) ? "Change the pieces" : "Design the pieces"}</button>` : ""}
       ${titled ? `<button class="btn ghost" type="button" id="look">${d.look ? "Change the look" : "Pick a look"}</button>` : ""}
       ${WEB && health.hoot ? `<button class="btn" type="button" id="pv">${design && design.preview ? "Play the preview" : "Play a preview"}</button>` : ""}
       <button class="btn" type="button" id="build">${esc(({ queued: "Send my changes", building: "Send my changes", designed: "Rebuild with my changes", ready: "Rebuild with my changes" })[status] || "Build it!")}</button>
@@ -752,6 +760,7 @@ function renderGame() {
   }
   if ($("#pv")) $("#pv").onclick = () => openPreview(false);
   if ($("#look")) $("#look").onclick = () => openLooks();
+  if ($("#pcs")) $("#pcs").onclick = () => openPieces();
   $("#build").onclick = () => build();
   if ($("#copyw")) $("#copyw").onclick = async () => { const t = JSON.stringify({ id: designId, title: design.title, by: DESIGNERS[who]?.name, status, design: leanDesign(design), turns: turns.slice(-30) }, null, 1);
     try { await navigator.clipboard.writeText(t); buildNote = "Copied. Paste it to Claude."; } catch { buildNote = "Couldn't copy here."; }
@@ -863,7 +872,7 @@ function openDesign(r) {
 const readySteps = (d) => [
   { t: "Rules chosen with Hoot", ok: !!(d.coreVerb && d.howToWin && (d.decided || []).length >= 3) },
   { t: "Look picked", ok: !!d.look },
-  { t: "Pieces named", ok: Array.isArray(d.pieces) && d.pieces.length > 0 && d.pieces.every((x) => x.role) },
+  { t: "Pieces designed", ok: Array.isArray(d.pieces) && d.pieces.length > 0 && d.pieces.every((x) => x.role && x.look3d) },
   ...(WEB && health.hoot ? [{ t: "Preview played", ok: !!(d.preview && d.preview.played) }] : []),
 ];
 function looksPrompt() {
@@ -895,6 +904,85 @@ async function openLooks() {
       save(); close(); addMsg("hoot", `Love it: ${design.look.name}. ${design.look.mood}. I'll use it in the preview and the build.`);
     }));
   } catch { body.innerHTML = `<p class="pvwait">Hoot couldn't sketch the looks. Close this and try again.</p>`; }
+}
+
+// ---------------------------------------------------------------- design the pieces
+// Each physical piece gets a card: what it is, a side and top sketch of the printed topper, how Board
+// senses it, and checks against what we know about printing. Sizes are placeholders until the real pieces are measured.
+const BASES = { "board-base": { d: 32, h: 6 }, arcade: { d: 38, h: 9 } };   // pieces/measurements.json (guesses)
+const SHAPES = ["figure", "bottle", "dome", "cylinder", "cone", "lantern", "flag", "box", "wheel"];
+const baseOf = (p) => (/arcade/i.test(p.piece || "") || /arcade/i.test((p.look3d || {}).base || "") ? "arcade" : "board-base");
+function pieceChecks(p) {
+  const v = p.look3d; if (!v) return [];
+  const b = BASES[baseOf(p)], out = [], w = +v.widthMm || 0, h = +v.heightMm || 0, how = String(p.how || "");
+  out.push([w >= b.d + 3, w >= b.d + 3 ? `Fits over the ${b.d} mm base with room for a ${w} mm shell` : `Too narrow: the shell must be at least ${b.d + 3} mm wide to fit over the base`]);
+  out.push([h <= 70 && h >= 12, h <= 70 ? `${h} mm tall: stable enough to turn` : `${h} mm is tall: it may tip or wobble when turned (aim for 70 mm or less)`]);
+  if (h > 0 && w > 0 && h > w * 2.2) out.push([false, "Tall and narrow: widen it or lower it so it does not tip"]);
+  if (/turn/.test(how)) out.push([v.facing && v.facing !== "none", v.facing && v.facing !== "none" ? `Has a ${v.facing} so turning is easy to read` : "Add a nose or arrow so players can see which way it is turned"]);
+  if (/hold|click/.test(how)) out.push([!!v.grip && v.grip !== "none", v.grip && v.grip !== "none" ? "Touch still works: " + v.grip : "Needs a grip window or copper strip so the touch still reaches the piece"]);
+  if (baseOf(p) === "arcade" && v.mechanism && v.mechanism !== "none") out.push([false, "Arcade pieces can't take a collar or crank: use a Board Base for this"]);
+  if (v.category === "Pawn" && /turn|shake/.test(how)) out.push([false, "Pawns should be placed and slid; turning is better on an Action piece"]);
+  out.push([true, "The glyph underside stays flat and bare on the glass"]);
+  return out;
+}
+function pieceSVG(p) {
+  const v = p.look3d || {}, b = BASES[baseOf(p)], sc = 1.55, gy = 128, cx = 60;
+  const w = Math.max(14, Math.min(100, (+v.widthMm || b.d + 4) * sc * 0.9)), h = Math.max(14, Math.min(106, (+v.heightMm || 40) * sc * 0.9)), col = HEX.test(v.color) ? v.color : "#ffd166";
+  const bw = b.d * sc * 0.9, dark = "rgba(0,0,0,.28)";
+  const top = gy - b.h * 1.4, x0 = cx - w / 2, y0 = top - h;
+  const shapes = {
+    figure: `<rect x="${x0}" y="${y0 + h * .38}" width="${w}" height="${h * .62}" rx="${w * .3}" fill="${col}"/><circle cx="${cx}" cy="${y0 + h * .24}" r="${Math.min(w * .36, h * .24)}" fill="${col}"/><circle cx="${cx - w * .12}" cy="${y0 + h * .22}" r="2.4" fill="#222"/><circle cx="${cx + w * .12}" cy="${y0 + h * .22}" r="2.4" fill="#222"/>`,
+    bottle: `<rect x="${cx - w * .18}" y="${y0}" width="${w * .36}" height="${h * .3}" rx="3" fill="${col}"/><rect x="${x0}" y="${y0 + h * .28}" width="${w}" height="${h * .72}" rx="${w * .28}" fill="${col}"/>`,
+    dome: `<path d="M${x0} ${top} A${w / 2} ${h} 0 0 1 ${x0 + w} ${top}Z" fill="${col}"/>`,
+    cylinder: `<rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="6" fill="${col}"/>`,
+    cone: `<path d="M${x0} ${top} L${cx} ${y0} L${x0 + w} ${top}Z" fill="${col}"/>`,
+    lantern: `<rect x="${x0}" y="${y0 + h * .12}" width="${w}" height="${h * .88}" rx="8" fill="${col}"/><rect x="${cx - w * .25}" y="${y0}" width="${w * .5}" height="${h * .14}" rx="3" fill="${dark}"/><rect x="${cx - w * .22}" y="${y0 + h * .3}" width="${w * .44}" height="${h * .4}" rx="5" fill="rgba(255,255,255,.55)"/>`,
+    flag: `<rect x="${cx - 2}" y="${y0}" width="4" height="${h}" fill="${dark}"/><path d="M${cx + 2} ${y0} L${cx + w * .6} ${y0 + h * .18} L${cx + 2} ${y0 + h * .36}Z" fill="${col}"/><rect x="${x0 + w * .15}" y="${top - h * .12}" width="${w * .7}" height="${h * .12}" rx="3" fill="${col}"/>`,
+    box: `<rect x="${x0}" y="${y0}" width="${w}" height="${h}" rx="3" fill="${col}"/>`,
+    wheel: `<circle cx="${cx}" cy="${top - h / 2}" r="${Math.min(w, h) / 2}" fill="${col}"/><circle cx="${cx}" cy="${top - h / 2}" r="${Math.min(w, h) * .14}" fill="${dark}"/><rect x="${cx - 2}" y="${top - h / 2}" width="4" height="${h / 2}" fill="${dark}"/>`,
+  };
+  const topView = `<circle cx="104" cy="22" r="14" fill="${col}"/>${v.facing && v.facing !== "none" ? `<path d="M104 4 L111 14 L97 14Z" fill="#fff"/>` : ""}<circle cx="104" cy="22" r="14" fill="none" stroke="rgba(255,255,255,.35)"/>`;
+  return `<svg viewBox="0 0 124 140" role="img" aria-label="Sketch of ${esc(p.role)}"><ellipse cx="${cx}" cy="${gy + 2}" rx="${bw / 2 + 6}" ry="5" fill="${dark}"/>${shapes[SHAPES.includes(v.shape) ? v.shape : "cylinder"]}<rect x="${cx - bw / 2}" y="${top}" width="${bw}" height="${gy - top}" rx="3" fill="#8a8fa8"/><rect x="${cx - bw / 2}" y="${gy - 3}" width="${bw}" height="3" fill="#c9a24a"/>${topView}</svg>`;
+}
+function piecesPrompt(note, only) {
+  const d = DESIGNERS[who] || DESIGNERS.grownup;
+  const list = (design.pieces || []).map((p, i) => ({ index: i, ...p, look3d: undefined }));
+  return `You design the physical pieces for a family tabletop game on the Board console (a touch table that recognises official pieces by a glyph on their underside, their position, how far they are turned, and whether a hand is touching them). We cannot make new recognised pieces. We 3D-print a topper (a shell or character) that slips over an official Arcade piece (leaving its flat underside bare) or press-fits onto a plain Board Base, and a Board Base can also take a turning collar, a crank or a window.
+The game (JSON): ${JSON.stringify(leanDesign(design))}
+Its look: ${JSON.stringify(design.look || {})}. Its pieces so far: ${JSON.stringify(list)}.
+${only !== undefined ? `Only redo piece ${only}.` : "Design every piece."} ${note ? `The kid's change request: ${JSON.stringify(note)}.` : ""}
+Rules: sort each piece as Pawn (a character: place and slide), Action (a tool: one job, no memory) or Reaction (terrain). Shape should say the category. Pieces have a nose or arrow if they are turned. A held piece needs a grip window or copper strip. Sizes in millimetres (the base is about 32 mm across for a Board Base and 38 mm for an Arcade piece; a shell is at least 4 mm wider than its base; no taller than 70 mm). Make each piece instantly different from the others in silhouette and colour, and match the game's look. Also say where else this same physical piece could be used in other games (reuse). Written for ${d.name}, ${d.level}: the "onScreen" and "sensed" lines are kid words.
+Reply with ONLY JSON: {"pieces": [{"index": 0, "icon": "one emoji", "category": "Pawn|Action|Reaction", "base": "Board Base|Arcade piece", "shape": "one of ${SHAPES.join(", ")}", "color": "#hex", "widthMm": 40, "heightMm": 45, "facing": "nose|arrow|spout|none", "mechanism": "none|turning collar|crank|window|slider frame", "grip": "none|grip window|copper strip", "onScreen": "what shows around it on the table, max 14 words", "sensed": "what Board feels and what happens, max 14 words", "print": "one line for the printer, max 16 words", "reuse": "other games it could serve, max 12 words"}]}`;
+}
+async function openPieces() {
+  if (!design || !(design.pieces || []).length || busy) return;
+  if (!sample) { quiet("note", "Hoot isn't connected here yet."); return; }
+  const ov = document.createElement("div"); ov.className = "pvwrap"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-label", "Design the pieces");
+  ov.innerHTML = `<div class="pvbar"><b>The pieces for ${esc(design.title)}</b><span class="pvnote">Sizes are guesses until we measure your real pieces.</span><button class="btn" type="button" id="pc-close">Back to Hoot</button></div><div class="pvbody looks"><p class="pvwait">Hoot is designing the pieces…</p></div>`;
+  document.body.appendChild(ov);
+  const close = () => { ov.remove(); safeRender(); }; ov.querySelector("#pc-close").onclick = close;
+  const body = ov.querySelector(".pvbody");
+  const apply = (out) => { for (const r of (out && Array.isArray(out.pieces) ? out.pieces : [])) { const p = design.pieces[+r.index]; if (!p) continue;
+    p.look3d = { icon: String(r.icon || "").slice(0, 4), category: ["Pawn", "Action", "Reaction"].includes(r.category) ? r.category : "Action", base: String(r.base || p.piece || "").slice(0, 30), shape: SHAPES.includes(r.shape) ? r.shape : "cylinder", color: HEX.test(r.color) ? r.color : "#ffd166",
+      widthMm: Math.max(10, Math.min(120, +r.widthMm || 40)), heightMm: Math.max(5, Math.min(150, +r.heightMm || 40)), facing: String(r.facing || "none"), mechanism: String(r.mechanism || "none"), grip: String(r.grip || "none"),
+      onScreen: String(r.onScreen || "").slice(0, 120), sensed: String(r.sensed || "").slice(0, 120), print: String(r.print || "").slice(0, 140), reuse: String(r.reuse || "").slice(0, 100) }; } };
+  const draw = () => {
+    body.innerHTML = `<div class="lkgrid pcgrid">${design.pieces.map((p, i) => { const v = p.look3d; if (!v) return "";
+      return `<article class="pccard"><div class="pcart">${pieceSVG(p)}</div><div class="pctxt"><b>${esc(v.icon)} ${esc(p.role)} <small>${esc(v.category)} · ${esc(p.count ? p.count + " × " : "")}${esc(v.base)} · ${esc(p.how || "")}</small></b>
+        <p><span class="cap">On the table</span>${esc(v.onScreen)}</p><p><span class="cap">Board feels</span>${esc(v.sensed)}</p>
+        <p><span class="cap">To print</span>${esc(v.print)}${v.mechanism && v.mechanism !== "none" ? ` · ${esc(v.mechanism)}` : ""}</p>${v.reuse ? `<p><span class="cap">Also for</span>${esc(v.reuse)}</p>` : ""}
+        <ul class="pcchk">${pieceChecks(p).map(([ok, t]) => `<li class="${ok ? "ok" : "no"}">${ok ? "✓" : "!"} ${esc(t)}</li>`).join("")}</ul>
+        <form class="dedit" data-i="${i}"><input maxlength="120" placeholder="Change it: “make it a cat”, “taller”…" aria-label="Change this piece"><button class="btn" type="submit">Redo</button></form></div></article>`; }).join("")}</div>`;
+    body.querySelectorAll(".dedit").forEach((f) => (f.onsubmit = async (e) => { e.preventDefault(); const t = f.querySelector("input").value.trim(); if (!t) return;
+      f.querySelector("button").disabled = true; f.querySelector("button").textContent = "…";
+      try { apply(await sample.json(piecesPrompt(t, +f.dataset.i), { modelTier: "default", cache: false })); save(); } catch {}
+      if (document.body.contains(ov)) draw(); }));
+  };
+  try {
+    if (!design.pieces.every((p) => p.look3d)) { apply(await sample.json(piecesPrompt(""), { modelTier: "default", cache: false })); save(); }
+    if (!design.pieces.some((p) => p.look3d)) throw new Error("none");
+    if (document.body.contains(ov)) draw();
+  } catch { body.innerHTML = `<p class="pvwait">Hoot couldn't design the pieces. Close this and try again.</p>`; }
 }
 
 // ---------------------------------------------------------------- play a preview
