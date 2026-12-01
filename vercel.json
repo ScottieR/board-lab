@@ -3,5 +3,12 @@
   "framework": null,
   "buildCommand": "npm run site",
   "outputDirectory": "site",
-  "functions": { "api/*.js": { "maxDuration": 120 } }
+  "functions": {
+    "api/*.js": {
+      "maxDuration": 120
+    },
+    "api/preview.js": {
+      "maxDuration": 300
+    }
+  }
 }
