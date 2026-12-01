@@ -7,11 +7,13 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "pack": "npm run build && web-pack dist --name \"board-lab\" -o board-lab.webapp.zip",
+    "player": "vite build && node scripts/build-player.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "e2e": "python3 scripts/e2e.py",
     "pieces": "node scripts/build-pieces.mjs",
-    "check": "tsc && vitest run && vite build"
+    "check": "tsc && vitest run && vite build",
+    "touch": "python3 scripts/touch_test.py"
   },
   "dependencies": {
     "@board.fun/web-sdk": "^1.0.0-beta.5"

@@ -2,7 +2,7 @@ import type { BoardContact } from "@board.fun/web-sdk";
 import { BOARD_H, BOARD_W } from "../../board/space";
 import { drawBeaker, drawEmoji } from "../art/draw";
 import { forSeat, textBothSides } from "../seats";
-import type { Seat, VerbInstance, VerbUse } from "../types";
+import type { Seat, VerbInstance, VerbParams } from "../types";
 import type { World } from "../world";
 import { angleDelta, list, num, str } from "./util";
 
@@ -10,6 +10,36 @@ export interface Element {
   name: string;
   emoji: string;
   color: string;
+}
+
+/** The knobs `mix` reads, for games that call it from code. */
+export interface MixParams {
+  role?: string;
+  /** How close two beakers must be to link up (board px). */
+  reach?: number;
+  /** Degrees of twist that pour a beaker. */
+  stir?: number;
+  radius?: number;
+  elements?: Record<string, Element>;
+  combos?: [string, string, string][];
+  /** glyph id -> starting element */
+  base?: Record<string, string>;
+  baseCycle?: string[];
+  goals?: string[];
+  /** Seconds stuck on a goal before the Professor hints at it. */
+  hintAfter?: number;
+}
+
+/**
+ * What `mix` hands back besides the usual hooks, so a game's own behaviours
+ * can read the bench. It also emits `world.emit("reaction", { a, b, result,
+ * isNew, from, to })` and `world.emit("fizzle", { a, b })` on every pour.
+ */
+export interface MixInstance extends VerbInstance {
+  /** What the beaker with this glyph holds right now. */
+  contentOf(glyph: number): string;
+  /** Results found so far this session. */
+  readonly discovered: ReadonlySet<string>;
 }
 
 interface BeakerState {
@@ -25,7 +55,7 @@ interface BeakerState {
  * something new (Little Alchemy style); every first-time result is a
  * discovery for the Lab Book. Tap a beaker to empty it back to its base.
  */
-export function mix(world: World, u: VerbUse): VerbInstance {
+export function mix(world: World, u: MixParams & VerbParams = {}): MixInstance {
   const role = str(u, "role", "beaker");
   const reach = num(u, "reach", 260);
   const stirNeeded = num(u, "stir", 80);
@@ -95,6 +125,7 @@ export function mix(world: World, u: VerbUse): VerbInstance {
     const result = react(sf.content, st.content);
     world.log(result ? "reaction" : "fizzle", { a: sf.content, b: st.content, result: result ?? null });
     if (!result) {
+      world.emit("fizzle", { a: sf.content, b: st.content });
       world.fx.burst(to.x, to.y, "#9aa0a6", 14, 200);
       world.fx.mote(to.x, to.y, "#fff", "💨");
       world.sfx.play("fizz");
@@ -102,6 +133,7 @@ export function mix(world: World, u: VerbUse): VerbInstance {
       return;
     }
     const isNew = !discovered.has(result);
+    world.emit("reaction", { a: sf.content, b: st.content, result, isNew, from: from.glyphId, to: to.glyphId });
     st.content = result;
     st.fill = 0.2;
     sf.content = baseOf(from.glyphId);
@@ -129,6 +161,8 @@ export function mix(world: World, u: VerbUse): VerbInstance {
   };
 
   return {
+    contentOf: (glyph) => state.get(glyph)?.content ?? baseOf(glyph),
+    discovered,
     onRound() {
       state.clear();
       goalSince = world.time;

@@ -1,0 +1,32 @@
+{
+  "stage": 4,
+  "round": 1,
+  "gates": {
+    "concept": true,
+    "taste": false,
+    "build": false,
+    "tests": false
+  },
+  "risks": [
+    "Hush false alarms: resting jitter or an untouched piece dropping out of tracking may read as a wobble (untested)",
+    "Wrong bed: position-locked pouring may pick a neighbour when beds are close",
+    "Jar glow through printed clear PETG is unmeasured; the creature may only read in the halo",
+    "Lift latency untested and lift needs the ribs to grip the Base; rest 0.5 s in the book zone is the primary release",
+    "All piece sizes are placeholders: no Base measured, six Bases assumed with none spare",
+    "Six beds each need parking for a can or bottle plus the lantern; the layout may be too crowded on screen",
+    "Layout is dense in the middle band: a bottle parked between two beds puts its halo on a stone rim (beds may need r 112)",
+    "Style frames use SVG filters that are too slow live; the picked look must be pre-rendered to sprites for the device"
+  ],
+  "studioDesignId": null,
+  "frames": [
+    "games/fairy-garden/frames/a-paper-dusk.png",
+    "games/fairy-garden/frames/b-gouache-afternoon.png",
+    "games/fairy-garden/frames/c-clay-terrarium.png"
+  ],
+  "framesHtml": [
+    "games/fairy-garden/frames/a-paper-dusk.html",
+    "games/fairy-garden/frames/b-gouache-afternoon.html",
+    "games/fairy-garden/frames/c-clay-terrarium.html"
+  ],
+  "waitingOn": "Gate S: Scottie picks a style frame (A, B or C)"
+}

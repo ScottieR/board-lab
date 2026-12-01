@@ -37,26 +37,38 @@ export interface ThingKind {
   tags?: string[];
 }
 
-/** One use of a verb, with its parameters. */
-export interface VerbUse {
+/** Parameters for a kit piece (scene, mix, beam, …) when called from code. */
+export type VerbParams = Record<string, unknown>;
+
+/** One use of a verb in a recipe: its registry name plus its parameters. */
+export interface VerbUse extends VerbParams {
   verb: string;
-  [param: string]: unknown;
 }
 
-export interface GameRecipe {
+/**
+ * What every game tells the engine about itself, however it's written:
+ * code-first games pass this to `createGame`; a recipe is this plus `rules`.
+ */
+export interface GameMeta {
   id: string;
   title: string;
+  /** Style card id (engine/art/styles.ts) — palette, light, mood, sound. */
+  style: string;
+  mode: GameMode;
+  pieces: PieceRole[];
+  /** One sentence a kid would say to describe it. */
+  pitch?: string;
+  ages?: [number, number];
+  players?: [number, number];
+  kinds?: Record<string, ThingKind>;
+}
+
+export interface GameRecipe extends GameMeta {
   /** Archetype this recipe instantiates (see engine/archetypes.ts). */
   archetype: string;
-  /** One sentence a kid would say to describe it. */
   pitch: string;
   ages: [number, number];
   players: [number, number];
-  mode: GameMode;
-  /** Style card id (engine/art/styles.ts) — palette, light, mood, sound. */
-  style: string;
-  pieces: PieceRole[];
-  kinds?: Record<string, ThingKind>;
   /** The verbs, in the order they update and draw. */
   rules: VerbUse[];
 }
@@ -70,8 +82,16 @@ export interface ParamDoc {
   default?: unknown;
 }
 
-/** Live behavior created from a VerbUse. */
+/**
+ * One live behaviour in a game: a kit piece (`mix(world, {...})`), or an object
+ * a game writes itself. All three hooks are optional.
+ */
 export interface VerbInstance {
+  /**
+   * Sensors (lights, lenses) update before everything else, so the rest always
+   * sees this frame's state. Mark one with `sensor(...)` from engine/runtime.
+   */
+  sense?: boolean;
   onRound?(): void;
   update?(dt: number): void;
   draw?(g: CanvasRenderingContext2D, layer: Layer): void;

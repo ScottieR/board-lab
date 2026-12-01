@@ -50,9 +50,14 @@ async def frame_hash(pg):
 
 
 async def point(pg, p):
+    """Board px (or a js: expression giving board px) -> page px for the mouse.
+
+    The simulator letterboxes the board above its piece tray, so board px are
+    not page px even in a 1920x1080 window."""
     if isinstance(p, str) and p.startswith("js:"):
-        return await pg.evaluate(p[3:])
-    return p
+        p = await pg.evaluate(p[3:])
+    c = await pg.evaluate("([x, y]) => window.__space.toClient(x, y)", [p[0], p[1]])
+    return c["x"], c["y"]
 
 
 async def run(pg, path):

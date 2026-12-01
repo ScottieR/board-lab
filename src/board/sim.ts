@@ -4,6 +4,7 @@ import {
   type BoardContact,
 } from "@board.fun/web-sdk";
 import { features, setCustomPieces } from "./features";
+import { createSimUi, type SimGame } from "./sim-ui";
 import type { Space } from "./space";
 
 // Desktop Piece Simulator
@@ -23,6 +24,14 @@ import type { Space } from "./space";
 //   right-click / Backspace   lift the Piece under the mouse
 //   click empty space         finger touch
 //   C          clear the table
+//
+// Touch (so the games can be played on an iPad — see sim-ui.ts for the tray):
+//   tray chip            put that piece on the table / lift it again
+//   one finger on piece  drag it (drop it on the tray to lift it)
+//   + a second finger    twist the held piece (angle of finger 2 around it)
+//   finger on the table  finger contact (several at once are fine); with
+//                        custom pieces OFF a tap right beside a piece clicks it
+//   short tap on a piece with custom pieces ON: presses its printed button
 
 const PIECE_RADIUS = 84; // board px; matches the SDK sample's piece disc
 
@@ -34,7 +43,8 @@ interface SimPiece {
   orientation: number;
   held: boolean; // toggled with H
   dragging: boolean;
-  pressing: boolean; // K held: printed button pressed
+  pressing: boolean; // printed button pressed (K held, or a touch tap)
+  pressUntil: number; // touch tap: release the button at this time (ms); 0 = K decides
   isNew: boolean;
   dirty: boolean;
 }
@@ -42,7 +52,31 @@ interface SimPiece {
 export interface Simulator {
   /** Draw the simulator's ghost of each Piece (call after the game draws). */
   drawOverlay(ctx: CanvasRenderingContext2D): void;
+  /** Fill the menu's game list. `onPick` is called with the chosen game id. */
+  setGames(games: ReadonlyArray<SimGame>, current: string, onPick: (id: string) => void): void;
 }
+
+const TAP_MS = 250; // a touch shorter than this that barely moved is a tap
+const TAP_MOVE = 12; // board px
+const PRESS_MIN_MS = 80; // long enough for the input layer to see a button press
+const TRAY_DROP_Y = 890; // where a piece from the tray lands (board px, near the tray)
+
+interface SimFinger {
+  contactId: number;
+  x: number;
+  y: number;
+  isNew: boolean;
+  dirty: boolean;
+  /** A synthesized quick tap: ends by itself at this time (ms). */
+  until?: number;
+}
+
+/** What each active pointer (mouse, finger, pen) is doing. */
+type Pointer = { t0: number; x0: number; y0: number; moved: number } & (
+  | { kind: "drag"; piece: SimPiece; dx: number; dy: number }
+  | { kind: "twist"; piece: SimPiece; last: number | null; turned: number; x: number; y: number }
+  | { kind: "finger"; finger: SimFinger }
+);
 
 export function startSimulator(
   space: Space,
@@ -51,12 +85,12 @@ export function startSimulator(
   let nextId = 1000;
   const pieces: SimPiece[] = [];
   const ended: BoardContact[] = [];
-  type SimFinger = { contactId: number; x: number; y: number; isNew: boolean; dirty: boolean };
-  let finger: SimFinger | null = null;
+  const fingers: SimFinger[] = [];
+  const pointers = new Map<number, Pointer>();
   let kFinger: SimFinger | null = null; // fallback click: a finger tapping beside the piece
   let kPiece: SimPiece | null = null;
   let mouse = { x: BOARD_CENTER.x, y: BOARD_CENTER.y };
-  let drag: { piece: SimPiece; dx: number; dy: number } | null = null;
+  let pickGame: (id: string) => void = () => {};
 
   const hit = (x: number, y: number): SimPiece | undefined => {
     for (let i = pieces.length - 1; i >= 0; i--) {
@@ -76,79 +110,189 @@ export function startSimulator(
       orientation: p.orientation,
       phase,
       // A printed shell insulates the hand, so with custom pieces ON only the
-      // button (K) or a resting hand (H) reaches the piece; dragging doesn't.
+      // button (K / tap) or a resting hand (H) reaches the piece; dragging doesn't.
       isTouched: p.held || p.pressing || (!features.customPieces && p.dragging),
     }) as BoardContact;
 
-  const lift = (p: SimPiece): void => {
-    pieces.splice(pieces.indexOf(p), 1);
-    ended.push(toContact(p, BoardContactPhase.Ended));
-    if (drag?.piece === p) drag = null;
+  const fingerContact = (fg: SimFinger, phase: BoardContactPhase): BoardContact =>
+    ({ contactId: fg.contactId, type: BoardContactType.Finger, glyphId: 0, x: fg.x, y: fg.y, orientation: 0, phase,
+      isTouched: phase !== BoardContactPhase.Ended }) as BoardContact;
+
+  const syncTray = (): void => ui.setOnTable(new Set(pieces.map((p) => p.glyphId)));
+
+  const addPiece = (glyphId: number, x: number, y: number): SimPiece => {
+    const p: SimPiece = {
+      contactId: nextId++, glyphId, x, y, orientation: 0,
+      held: false, dragging: false, pressing: false, pressUntil: 0, isNew: true, dirty: true,
+    };
+    pieces.push(p);
+    syncTray();
+    return p;
   };
+
+  const lift = (p: SimPiece): void => {
+    const i = pieces.indexOf(p);
+    if (i < 0) return;
+    pieces.splice(i, 1);
+    ended.push(toContact(p, BoardContactPhase.Ended));
+    // Any pointer still on it has nothing left to move.
+    for (const [id, ptr] of pointers) if (ptr.kind !== "finger" && ptr.piece === p) pointers.delete(id);
+    if (kPiece === p) kPiece = null;
+    syncTray();
+  };
+
+  const endFinger = (fg: SimFinger): void => {
+    const i = fingers.indexOf(fg);
+    if (i < 0) return;
+    fingers.splice(i, 1);
+    ended.push(fingerContact(fg, BoardContactPhase.Ended));
+  };
+
+  const setCustom = (on: boolean): void => {
+    setCustomPieces(on);
+    ui.setCustomPieces(on);
+  };
+
+  /** Tray chip: put that piece on the table near the tray, or lift it. */
+  const toggleFromTray = (glyphId: number): void => {
+    const onTable = pieces.filter((p) => p.glyphId === glyphId);
+    if (onTable.length) {
+      onTable.forEach(lift);
+      return;
+    }
+    // Each chip has its own spot along the tray side, so pieces never stack;
+    // if something is already parked there, step up the table until it's free.
+    const x = BOARD_CENTER.x + (glyphId - 4.5) * 210;
+    let y = TRAY_DROP_Y;
+    for (let i = 0; i < 4 && pieces.some((p) => Math.hypot(p.x - x, p.y - y) < PIECE_RADIUS * 2); i++) y -= PIECE_RADIUS * 2 + 20;
+    addPiece(glyphId, x, y);
+  };
+
+  const ui = createSimUi(space, {
+    onChip: toggleFromTray,
+    onCustomPieces: setCustom,
+    onClear: () => [...pieces].forEach(lift),
+    onPickGame: (id) => pickGame(id),
+  });
+  ui.setCustomPieces(features.customPieces);
+
+  const dragOf = (p: SimPiece): boolean => [...pointers.values()].some((q) => q.kind === "drag" && q.piece === p);
+  const twistOf = (p: SimPiece): boolean => [...pointers.values()].some((q) => q.kind === "twist" && q.piece === p);
+  const angleTo = (p: SimPiece, x: number, y: number): number | null =>
+    Math.hypot(x - p.x, y - p.y) < 24 ? null : (Math.atan2(y - p.y, x - p.x) * 180) / Math.PI;
 
   const canvas = space.canvas;
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
   canvas.addEventListener("pointerdown", (e) => {
     const b = space.toBoard(e.clientX, e.clientY);
+    const touch = e.pointerType !== "mouse";
+    if (touch) ui.noteTouch();
+    mouse = b;
     const p = hit(b.x, b.y);
     if (e.button === 2) {
       if (p) lift(p);
       return;
     }
-    if (p) {
-      drag = { piece: p, dx: p.x - b.x, dy: p.y - b.y };
+    const base = { t0: performance.now(), x0: b.x, y0: b.y, moved: 0 };
+    // A second finger twists a piece that's already being held: the same piece
+    // if it lands on it, otherwise the most recently grabbed one. (A second
+    // finger on a *different* piece just drags that one — two kids, two pieces.)
+    let twist: SimPiece | undefined;
+    if (touch && (!p || dragOf(p))) {
+      if (p) twist = twistOf(p) ? undefined : p;
+      else {
+        for (const q of pointers.values()) if (q.kind === "drag" && !twistOf(q.piece)) twist = q.piece;
+      }
+    }
+    if (p && !dragOf(p)) {
+      pointers.set(e.pointerId, { ...base, kind: "drag", piece: p, dx: p.x - b.x, dy: p.y - b.y });
       p.dragging = true;
       p.dirty = true;
       // bring to front
       pieces.splice(pieces.indexOf(p), 1);
       pieces.push(p);
+    } else if (twist) {
+      pointers.set(e.pointerId, { ...base, kind: "twist", piece: twist, last: angleTo(twist, b.x, b.y), turned: 0, x: b.x, y: b.y });
     } else {
-      finger = { contactId: nextId++, x: b.x, y: b.y, isNew: true, dirty: true };
+      const finger: SimFinger = { contactId: nextId++, x: b.x, y: b.y, isNew: true, dirty: true };
+      fingers.push(finger);
+      pointers.set(e.pointerId, { ...base, kind: "finger", finger });
     }
-    canvas.setPointerCapture(e.pointerId);
+    try {
+      canvas.setPointerCapture(e.pointerId);
+    } catch {
+      /* the pointer already ended */
+    }
   });
 
   canvas.addEventListener("pointermove", (e) => {
-    mouse = space.toBoard(e.clientX, e.clientY);
-    if (drag) {
-      drag.piece.x = mouse.x + drag.dx;
-      drag.piece.y = mouse.y + drag.dy;
-      drag.piece.dirty = true;
-    } else if (finger) {
-      finger.x = mouse.x;
-      finger.y = mouse.y;
-      finger.dirty = true;
+    const b = space.toBoard(e.clientX, e.clientY);
+    if (e.pointerType === "mouse") mouse = b;
+    const ptr = pointers.get(e.pointerId);
+    if (!ptr) return;
+    ptr.moved = Math.max(ptr.moved, Math.hypot(b.x - ptr.x0, b.y - ptr.y0));
+    if (ptr.kind === "drag") {
+      ptr.piece.x = b.x + ptr.dx;
+      ptr.piece.y = b.y + ptr.dy;
+      ptr.piece.dirty = true;
+      ui.setTrayHot(ui.overTray(e.clientX, e.clientY));
+    } else if (ptr.kind === "twist") {
+      ptr.x = b.x;
+      ptr.y = b.y;
+      const a = angleTo(ptr.piece, b.x, b.y);
+      if (a !== null && ptr.last !== null) {
+        const d = ((a - ptr.last + 540) % 360) - 180;
+        ptr.turned += d;
+        ptr.piece.orientation = (((ptr.piece.orientation + d) % 360) + 360) % 360;
+        ptr.piece.dirty = true;
+      }
+      if (a !== null) ptr.last = a;
+    } else {
+      ptr.finger.x = b.x;
+      ptr.finger.y = b.y;
+      ptr.finger.dirty = true;
     }
   });
 
-  const release = (): void => {
-    if (drag) {
-      drag.piece.dragging = false;
-      drag.piece.dirty = true;
-      drag = null;
-    }
-    if (finger) {
-      ended.push({
-        contactId: finger.contactId,
-        type: BoardContactType.Finger,
-        glyphId: 0,
-        x: finger.x,
-        y: finger.y,
-        orientation: 0,
-        phase: BoardContactPhase.Ended,
-        isTouched: false,
-      } as BoardContact);
-      finger = null;
+  const release = (e: PointerEvent, cancelled: boolean): void => {
+    const ptr = pointers.get(e.pointerId);
+    if (!ptr) return;
+    pointers.delete(e.pointerId);
+    const now = performance.now();
+    const quick = !cancelled && e.pointerType !== "mouse" && now - ptr.t0 <= TAP_MS && ptr.moved < TAP_MOVE;
+    if (ptr.kind === "drag") {
+      const p = ptr.piece;
+      p.dragging = false;
+      p.dirty = true;
+      ui.setTrayHot(false);
+      // Letting go of a piece lets go of its twist, too.
+      for (const [id, q] of pointers) if (q.kind === "twist" && q.piece === p) pointers.delete(id);
+      if (!cancelled && ui.overTray(e.clientX, e.clientY)) {
+        lift(p); // dropped on the tray: back in the box
+      } else if (quick && features.customPieces) {
+        // A short tap straight on a printed piece presses its button.
+        p.pressing = true;
+        p.pressUntil = now + Math.max(PRESS_MIN_MS, now - ptr.t0);
+      }
+    } else if (ptr.kind === "twist") {
+      // The second finger only tapped (no twist): that's a finger tap on the
+      // table — e.g. holding a lantern and tapping beside it to click.
+      if (quick && Math.abs(ptr.turned) < 3) {
+        fingers.push({ contactId: nextId++, x: ptr.x, y: ptr.y, isNew: true, dirty: true, until: now + PRESS_MIN_MS });
+      }
+    } else {
+      endFinger(ptr.finger);
     }
   };
-  canvas.addEventListener("pointerup", release);
-  canvas.addEventListener("pointercancel", release);
+  canvas.addEventListener("pointerup", (e) => release(e, false));
+  canvas.addEventListener("pointercancel", (e) => release(e, true));
 
   canvas.addEventListener(
     "wheel",
     (e) => {
-      const p = drag?.piece ?? hit(mouse.x, mouse.y);
+      let p = hit(mouse.x, mouse.y);
+      for (const q of pointers.values()) if (q.kind === "drag") p = q.piece;
       if (!p) return;
       e.preventDefault();
       const step = e.shiftKey ? 3 : 15;
@@ -160,18 +304,7 @@ export function startSimulator(
 
   window.addEventListener("keydown", (e) => {
     if (e.key >= "1" && e.key <= "9") {
-      pieces.push({
-        contactId: nextId++,
-        glyphId: Number(e.key),
-        x: mouse.x,
-        y: mouse.y,
-        orientation: 0,
-        held: false,
-        dragging: false,
-        pressing: false,
-        isNew: true,
-        dirty: true,
-      });
+      addPiece(Number(e.key), mouse.x, mouse.y);
     } else if (e.key === "h" || e.key === "H") {
       const p = hit(mouse.x, mouse.y);
       if (p) {
@@ -187,17 +320,17 @@ export function startSimulator(
       kPiece = p;
       if (features.customPieces) {
         p.pressing = true;
+        p.pressUntil = 0;
         p.dirty = true;
       } else {
         kFinger = { contactId: nextId++, x: p.x + PIECE_RADIUS * 0.9, y: p.y, isNew: true, dirty: true };
       }
     } else if (e.key === "p" || e.key === "P") {
-      setCustomPieces(!features.customPieces);
-      badge.textContent = badgeText();
+      setCustom(!features.customPieces);
     } else if (e.key === "c" || e.key === "C") {
       [...pieces].forEach(lift);
     } else if (e.key === "?") {
-      help.hidden = !help.hidden;
+      ui.toggleHelp();
     }
   });
 
@@ -207,27 +340,18 @@ export function startSimulator(
     if (kFinger) { ended.push(fingerContact(kFinger, BoardContactPhase.Ended)); kFinger = null; }
   });
 
-  const fingerContact = (fg: SimFinger, phase: BoardContactPhase): BoardContact =>
-    ({ contactId: fg.contactId, type: BoardContactType.Finger, glyphId: 0, x: fg.x, y: fg.y, orientation: 0, phase,
-      isTouched: phase !== BoardContactPhase.Ended }) as BoardContact;
-
-  const badgeText = (): string => `Custom pieces: ${features.customPieces ? "ON — K presses the printed button" : "OFF — K taps beside the piece"}`;
-  const badge = document.createElement("div");
-  badge.className = "sim-badge";
-  badge.textContent = badgeText();
-  document.body.appendChild(badge);
-
-  const help = document.createElement("div");
-  help.className = "sim-help";
-  help.innerHTML = `<b>Piece Simulator</b> (desktop only · <kbd>?</kbd> to hide)<br>
-    <kbd>1</kbd>–<kbd>9</kbd> drop Piece with that glyph id &nbsp;·&nbsp; drag to move<br>
-    wheel rotate (<kbd>Shift</kbd> fine) &nbsp;·&nbsp; <kbd>H</kbd> hand on/off<br>
-    hold <kbd>K</kbd> click the piece &nbsp;·&nbsp; <kbd>P</kbd> custom pieces on/off<br>
-    right-click / <kbd>⌫</kbd> lift &nbsp;·&nbsp; click empty = finger &nbsp;·&nbsp; <kbd>C</kbd> clear`;
-  document.body.appendChild(help);
-
   // Emit one snapshot per animation frame, like the device (~60fps).
   const tick = (): void => {
+    const now = performance.now();
+    // Timed taps run out: release the printed button, lift the quick finger.
+    for (const p of pieces) {
+      if (p.pressing && p.pressUntil && now >= p.pressUntil) {
+        p.pressing = false;
+        p.pressUntil = 0;
+        p.dirty = true;
+      }
+    }
+    for (const fg of [...fingers]) if (fg.until && !fg.isNew && now >= fg.until) endFinger(fg);
     const frame: BoardContact[] = [...ended];
     ended.length = 0;
     for (const p of pieces) {
@@ -244,23 +368,11 @@ export function startSimulator(
       frame.push(fingerContact(kFinger, kFinger.isNew ? BoardContactPhase.Began : BoardContactPhase.Stationary));
       kFinger.isNew = false;
     }
-    if (finger) {
-      frame.push({
-        contactId: finger.contactId,
-        type: BoardContactType.Finger,
-        glyphId: 0,
-        x: finger.x,
-        y: finger.y,
-        orientation: 0,
-        phase: finger.isNew
-          ? BoardContactPhase.Began
-          : finger.dirty
-            ? BoardContactPhase.Moved
-            : BoardContactPhase.Stationary,
-        isTouched: true,
-      } as BoardContact);
-      finger.isNew = false;
-      finger.dirty = false;
+    for (const fg of fingers) {
+      const phase = fg.isNew ? BoardContactPhase.Began : fg.dirty ? BoardContactPhase.Moved : BoardContactPhase.Stationary;
+      frame.push(fingerContact(fg, phase));
+      fg.isNew = false;
+      fg.dirty = false;
     }
     onFrame(frame);
     requestAnimationFrame(tick);
@@ -268,6 +380,10 @@ export function startSimulator(
   requestAnimationFrame(tick);
 
   return {
+    setGames(games, current, onPick) {
+      pickGame = onPick;
+      ui.setGames(games, current);
+    },
     drawOverlay(ctx) {
       for (const p of pieces) {
         ctx.save();

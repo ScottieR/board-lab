@@ -8,3 +8,4 @@ public/model.tflite
 .DS_Store
 playtest/
 pieces/out/
+evals/hoot/out/

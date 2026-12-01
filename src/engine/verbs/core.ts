@@ -1,13 +1,13 @@
 import { BOARD_H, BOARD_W } from "../../board/space";
 import { textBothSides } from "../seats";
-import type { VerbInstance, VerbUse } from "../types";
+import type { VerbInstance, VerbParams } from "../types";
 import type { World } from "../world";
 import { list, num, rand, seeded, str } from "./util";
 
 // Core verbs: scenery, populating the table, movement, instructions.
 
 /** scene — painted ground for the table (garden, park, lab bench). */
-export function scene(world: World, u: VerbUse): VerbInstance {
+export function scene(world: World, u: VerbParams = {}): VerbInstance {
   const kind = str(u, "kind", "garden");
   let seed = 1;
   const p = world.style.palette;
@@ -89,7 +89,7 @@ export function scene(world: World, u: VerbUse): VerbInstance {
 }
 
 /** scatter — put things on the table each round, spaced apart, more each round. */
-export function scatter(world: World, u: VerbUse): VerbInstance {
+export function scatter(world: World, u: VerbParams = {}): VerbInstance {
   const kinds = list<string>(u, "kinds", [str(u, "kind", "thing")]);
   const base = num(u, "count", 6);
   const perRound = num(u, "perRound", 0);
@@ -115,7 +115,7 @@ export function scatter(world: World, u: VerbUse): VerbInstance {
 }
 
 /** wander — things amble around the table, turning gently, staying on it. */
-export function wander(world: World, u: VerbUse): VerbInstance {
+export function wander(world: World, u: VerbParams = {}): VerbInstance {
   const tag = str(u, "tag", "critter");
   const speed = num(u, "speed", 30);
   const margin = num(u, "margin", 90);
@@ -137,7 +137,7 @@ export function wander(world: World, u: VerbUse): VerbInstance {
 }
 
 /** prompt — friendly instruction shown while the table is empty. */
-export function prompt(world: World, u: VerbUse): VerbInstance {
+export function prompt(world: World, u: VerbParams = {}): VerbInstance {
   const text = str(u, "text", "Put a piece on the table!");
   return {
     draw(g, layer) {

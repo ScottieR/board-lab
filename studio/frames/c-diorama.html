@@ -1,0 +1,125 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<title>Direction C · Tabletop diorama</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;800&display=swap">
+<style>
+/* Direction C: a 2.5D diorama. You look at the Board itself, from above and to the side.
+   The sketch lies beside it; what Hoot understands appears on the table as real pieces and a
+   living screen. Flat-shaded geometry, one light source, almost no interface. */
+:root { --night: #1f2747; --ink: #171a2e; --white: #ffffff; --yellow: #ffd45c; --soft: #aab3d6; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { width: 1180px; height: 820px; overflow: hidden; background: var(--night); color: var(--white); font-family: "Figtree", system-ui, sans-serif; position: relative; }
+svg#stage { position: absolute; inset: 0; }
+.top { position: absolute; left: 34px; top: 28px; }
+.top small { display: block; font: 600 12px "Figtree"; letter-spacing: .14em; text-transform: uppercase; color: var(--soft); }
+.top b { font: 800 30px "Figtree"; letter-spacing: -.01em; }
+.steps { position: absolute; left: 34px; top: 96px; display: flex; gap: 8px; align-items: center; font: 600 14px "Figtree"; color: var(--soft); }
+.steps i { width: 18px; height: 2px; background: #47518a; }
+.steps b { color: var(--ink); background: var(--yellow); padding: 5px 12px; border-radius: 999px; font-weight: 800; }
+.rail { position: absolute; left: 30px; top: 300px; width: 60px; padding: 12px 0; border-radius: 30px; background: rgba(255,255,255,.08); display: grid; gap: 12px; justify-items: center; }
+.rail span { width: 36px; height: 36px; border-radius: 50%; background: var(--c); }
+.rail span.on { box-shadow: 0 0 0 3px var(--night), 0 0 0 6px #fff; }
+.bubble { position: absolute; left: 742px; top: 44px; width: 398px; background: var(--white); color: var(--ink); border-radius: 22px; padding: 20px 22px 18px; }
+.bubble::after { content: ""; position: absolute; left: 318px; bottom: -16px; border: 16px solid transparent; border-top-color: var(--white); border-bottom: 0; border-left-width: 6px; }
+.bubble p { margin: 0 0 14px; font: 600 21px/1.25 "Figtree"; }
+.bubble p b { font-weight: 800; }
+.btns { display: flex; gap: 10px; }
+.btn { font: 800 17px "Figtree"; padding: 11px 22px; border-radius: 999px; background: var(--yellow); color: var(--ink); }
+.btn.ghost { background: none; box-shadow: inset 0 0 0 2px #c9cde0; color: #4a4f6b; font-weight: 600; }
+.say { position: absolute; left: 742px; top: 728px; width: 398px; height: 60px; border-radius: 30px; background: rgba(255,255,255,.1); display: flex; align-items: center; padding: 0 8px 0 24px; font: 500 18px "Figtree"; color: var(--soft); }
+.mic { margin-left: auto; width: 44px; height: 44px; border-radius: 50%; background: var(--yellow); display: grid; place-items: center; }
+.cap { position: absolute; font: 600 13px "Figtree"; letter-spacing: .08em; text-transform: uppercase; color: var(--soft); }
+</style></head>
+<body>
+  <svg id="stage" width="1180" height="820" viewBox="0 0 1180 820"></svg>
+  <div class="top"><small>Hastings is making</small><b>Fairy Garden</b></div>
+  <div class="steps"><b>Sketch</b><i></i><span>Characters</span><i></i><span>Rules</span><i></i><span>Play</span></div>
+  <div class="rail">
+    <span class="on" style="--c:#2f2f36"></span><span style="--c:#e2478f"></span><span style="--c:#3f9a55"></span><span style="--c:#4f8dff"></span><span style="--c:#ffd45c"></span>
+    <svg width="30" height="30" viewBox="0 0 26 26"><path d="M8 5 3 10l5 5M3 10h12a7 7 0 0 1 0 14h-4" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </div>
+  <div class="bubble">
+    <p>Your arrow goes from the can to the flower. So <b>tipping the can makes it grow?</b></p>
+    <div class="btns"><div class="btn">Yes!</div><div class="btn ghost">Not quite</div></div>
+  </div>
+  <div class="cap" style="left:150px;top:742px">Your sketch</div>
+  <div class="cap" style="left:468px;top:742px">What Hoot built from it</div>
+  <div class="say">Or tell Hoot…<div class="mic"><svg width="18" height="24" viewBox="0 0 18 24"><rect x="5" y="1" width="8" height="13" rx="4" fill="#171a2e"/><path d="M2 11a7 7 0 0 0 14 0M9 18v5" stroke="#171a2e" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg></div></div>
+
+<script src="kid.js"></script>
+<script>
+const S = 31, OX = 640, OY = 262, C = 0.866, Z0 = -0.75;
+const iso = (x, y, z = 0) => [OX + (x - y) * C * S, OY + (x + y) * 0.5 * S - z * S];
+const pts = (a) => a.map((p) => p.map((n) => n.toFixed(1)).join(",")).join(" ");
+const poly = (a, fill, extra = "") => `<polygon points="${pts(a)}" fill="${fill}" ${extra}/>`;
+const quad = (x0, y0, x1, y1, z, fill, extra) => poly([iso(x0, y0, z), iso(x1, y0, z), iso(x1, y1, z), iso(x0, y1, z)], fill, extra);
+const disc = (x, y, z, r, fill, extra = "") => { const [cx, cy] = iso(x, y, z); return `<ellipse cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" rx="${(r * S * 1.2247).toFixed(1)}" ry="${(r * S * 0.7071).toFixed(1)}" fill="${fill}" ${extra}/>`; };
+// upright cylinder with a lit left side and shaded right side
+let gid = 0;
+function cyl(x, y, z0, z1, r, light, dark, top, opacity = 1) {
+  const [cx, cy0] = iso(x, y, z0), [, cy1] = iso(x, y, z1), rx = r * S * 1.2247, ry = r * S * 0.7071, id = "g" + gid++;
+  return `<g opacity="${opacity}"><defs><linearGradient id="${id}"><stop offset="0" stop-color="${light}"/><stop offset=".55" stop-color="${light}"/><stop offset=".56" stop-color="${dark}"/><stop offset="1" stop-color="${dark}"/></linearGradient></defs>
+    <path d="M${cx - rx} ${cy1} L${cx - rx} ${cy0} A${rx} ${ry} 0 0 0 ${cx + rx} ${cy0} L${cx + rx} ${cy1} Z" fill="url(#${id})"/>
+    <ellipse cx="${cx}" cy="${cy1}" rx="${rx}" ry="${ry}" fill="${top}"/></g>`;
+}
+let s = `<defs>
+  <radialGradient id="floor"><stop offset="0" stop-color="#34407a"/><stop offset="1" stop-color="#1f2747"/></radialGradient>
+  <radialGradient id="glow"><stop offset="0" stop-color="#fff6c4" stop-opacity=".95"/><stop offset=".4" stop-color="#ffe98a" stop-opacity=".5"/><stop offset="1" stop-color="#ffe98a" stop-opacity="0"/></radialGradient>
+  <clipPath id="scr">${poly([iso(0.7, 0.7), iso(15.3, 0.7), iso(15.3, 8.3), iso(0.7, 8.3)], "#000")}</clipPath>
+</defs>`;
+s += `<ellipse cx="610" cy="500" rx="560" ry="300" fill="url(#floor)"/>`;
+// paper sketch lying on the floor, front-left
+const P = { x: 0.2, y: 10.2, w: 8.6, h: 6.0 };
+s += quad(P.x + 0.35, P.y + 0.35, P.x + P.w + 0.35, P.y + P.h + 0.35, Z0, "rgba(8,10,28,.35)");
+s += quad(P.x, P.y, P.x + P.w, P.y + P.h, Z0, "#fbfbf7");
+const k = P.w / 1000, [e, f] = iso(P.x, P.y, Z0);
+s += `<g transform="matrix(${(C * S * k).toFixed(5)} ${(0.5 * S * k).toFixed(5)} ${(-C * S * k).toFixed(5)} ${(0.5 * S * k).toFixed(5)} ${e.toFixed(1)} ${f.toFixed(1)})">${kidDrawing({ w: 7 })}</g>`;
+// pencil on the paper
+{ const a = iso(7.2, 15.2, Z0 + 0.12), b = iso(9.6, 12.4, Z0 + 0.12);
+  s += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#ffd45c" stroke-width="9" stroke-linecap="round"/><line x1="${a[0]}" y1="${a[1]}" x2="${a[0] + (b[0] - a[0]) * 0.1}" y2="${a[1] + (b[1] - a[1]) * 0.1}" stroke="#2f2f36" stroke-width="9" stroke-linecap="round"/>`; }
+// board shadow, slab, bezel, screen
+s += poly([iso(0.8, 9.9, Z0), iso(16.9, 9.9, Z0), iso(16.9, 0.9, Z0), iso(16, 0, Z0), iso(0, 9, Z0)], "rgba(8,10,28,.4)");
+s += poly([iso(0, 9, 0), iso(16, 9, 0), iso(16, 9, Z0), iso(0, 9, Z0)], "#a9703f");
+s += poly([iso(16, 0, 0), iso(16, 9, 0), iso(16, 9, Z0), iso(16, 0, Z0)], "#8a5730");
+s += quad(0, 0, 16, 9, 0, "#d39a63");
+s += quad(0.5, 0.5, 15.5, 8.5, 0, "#15171f");
+s += quad(0.7, 0.7, 15.3, 8.3, 0, "#1c4a40");
+// the garden on the screen (clipped to the glass)
+let g = "";
+for (const [x, y, r, c] of [[3, 2.2, 2.6, "#235a4c"], [9.5, 6.5, 3.2, "#235a4c"], [13, 2, 2.4, "#27624f"], [6, 7.6, 2, "#27624f"], [11, 4, 1.6, "#2d6f58"]]) g += disc(x, y, 0, r, c);
+{ // winding path
+  const a = [[0.7, 6.6], [3, 6.9], [5.5, 7.4], [8.4, 7], [10.5, 5.2], [13, 3.4], [15.3, 3.8]].map(([x, y]) => iso(x, y));
+  g += `<polyline points="${pts(a)}" fill="none" stroke="#d8c690" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>`; }
+const flower = (x, y, c, big) => { let o = ""; const r = big ? 0.5 : 0.26; for (let i = 0; i < 6; i++) { const t = i / 6 * 6.283; o += disc(x + Math.cos(t) * r, y + Math.sin(t) * r, 0, r * 0.62, c); } return o + disc(x, y, 0, r * 0.5, "#ffe38a"); };
+for (const [x, y, c] of [[2.2, 2.4, "#ff8fc2"], [4.4, 1.6, "#ffd45c"], [12.6, 6.8, "#ff8fc2"], [14, 5.4, "#c9a6ff"], [6.6, 2.8, "#c9a6ff"], [2, 7, "#ffd45c"], [10.4, 1.8, "#ffd45c"]]) g += flower(x, y, c);
+g += disc(7.4, 5.2, 0, 2.3, "url(#glow)");
+g += flower(7.4, 5.2, "#ff6fb1", true);
+s += `<g clip-path="url(#scr)">${g}</g>`;
+// pieces standing on the glass: watering can, potion, fairy jar
+const base = (x, y) => disc(x + 0.25, y + 0.25, 0, 1.0, "rgba(0,0,0,.35)") + cyl(x, y, 0, 0.3, 0.85, "#3a3d4a", "#262833", "#4a4e5e");
+{ const x = 3.6, y = 3.4; s += base(x, y);
+  const h = iso(x, y, 1.0); s += `<path d="M${h[0] - 22} ${h[1] - 16} q-24 2 -20 24 q4 14 20 10" fill="none" stroke="#5b9bff" stroke-width="7" stroke-linecap="round"/>`;
+  s += cyl(x, y, 0.3, 1.6, 0.62, "#5b9bff", "#2f6fd6", "#8dbbff");
+  const a = iso(x, y, 0.95), sx = a[0] + 20, sy = a[1], ex = a[0] + 78, ey = a[1] - 34;
+  s += `<path d="M${sx} ${sy - 7} L${ex - 4} ${ey - 6} L${ex + 6} ${ey + 8} L${sx} ${sy + 9} Z" fill="#2f6fd6"/><ellipse cx="${ex + 2}" cy="${ey + 1}" rx="7" ry="10" fill="#8dbbff" transform="rotate(-30 ${ex + 2} ${ey + 1})"/>`;
+  for (let i = 0; i < 4; i++) s += `<circle cx="${ex + 12 + i * 7}" cy="${ey + 14 + i * 15}" r="${4 - i * 0.4}" fill="#9cc7ff"/>`; }
+{ const x = 10.6, y = 2.6; s += base(x, y) + cyl(x, y, 0.3, 1.0, 0.6, "#ff8fc2", "#e2478f", "#ffb5d6") + cyl(x, y, 1.0, 1.6, 0.24, "#ffd0e4", "#f09cc0", "#ffe3ef") + cyl(x, y, 1.6, 1.8, 0.3, "#c58a52", "#9a673a", "#dba36c"); }
+{ const x = 12.4, y = 6.2; s += base(x, y);
+  const [cx, cy] = iso(x, y, 1.0); s += `<circle cx="${cx}" cy="${cy}" r="34" fill="url(#glow)"/>`;
+  s += cyl(x, y, 0.3, 1.7, 0.62, "#bfe9d6", "#8fd0b6", "#d9f5e8", 0.45) + cyl(x, y, 1.7, 1.9, 0.66, "#c58a52", "#9a673a", "#dba36c");
+  s += `<circle cx="${cx}" cy="${cy}" r="6" fill="#fff8d0"/>`; }
+// the fairy the flower attracted
+{ const [cx, cy] = iso(7.4, 5.2, 1.7);
+  s += `<circle cx="${cx}" cy="${cy}" r="46" fill="url(#glow)"/><ellipse cx="${cx - 15}" cy="${cy - 5}" rx="15" ry="9" fill="#bfe0ff" opacity=".9" transform="rotate(-25 ${cx - 15} ${cy - 5})"/><ellipse cx="${cx + 15}" cy="${cy - 5}" rx="15" ry="9" fill="#bfe0ff" opacity=".9" transform="rotate(25 ${cx + 15} ${cy - 5})"/>
+    <path d="M${cx} ${cy - 4} l-9 22 h18 Z" fill="#ff6fb1"/><circle cx="${cx}" cy="${cy - 10}" r="7.5" fill="#ffe2c4"/>`; }
+// Hoot on the far corner of the table
+{ const [cx, cy] = iso(15.2, 0.9, 0);
+  s += disc(15.45, 1.15, 0, 0.7, "rgba(0,0,0,.3)");
+  s += `<g transform="translate(${cx - 34} ${cy - 84})"><path d="M8 12 20 24H8Z" fill="#8b5a33"/><path d="M60 12 48 24h12Z" fill="#8b5a33"/><rect x="4" y="18" width="60" height="66" rx="30" fill="#b47a48"/><path d="M34 18a30 30 0 0 1 30 30v6a30 30 0 0 1-30 30Z" fill="#9a6337"/><circle cx="23" cy="42" r="13" fill="#fff"/><circle cx="45" cy="42" r="13" fill="#fff"/><circle cx="25" cy="43" r="6" fill="#171a2e"/><circle cx="47" cy="43" r="6" fill="#171a2e"/><path d="M29 54h10l-5 9Z" fill="#ffd45c"/></g>`; }
+// "becomes" arc from the sketch to the board
+{ const a = iso(6.5, 11.2, Z0), b = iso(6.6, 7.2, 0.2);
+  s += `<path d="M${a[0]} ${a[1] - 6} Q${a[0] - 46} ${b[1] - 8} ${b[0] - 4} ${b[1] + 14}" fill="none" stroke="#ffd45c" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round"/>`; }
+document.getElementById("stage").innerHTML = s;
+</script>
+</body></html>

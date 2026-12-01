@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest";
-import fizzLab from "../recipes/fizz-lab";
 import { ARCHETYPES } from "./archetypes";
 import { seatOf } from "./seats";
 import { VERB_LIST } from "./verbs";
 import { angleDelta, seeded } from "./verbs/util";
 import { reachable } from "./verbs/mix";
 
-// Pure-logic tests for the engine. Games written by the creation loop add
-// their own *.test.ts next to their code (stage 7).
+// Pure-logic tests for the engine. Games add their own *.test.ts next to their
+// code (stage 7) — see src/games/fizz-lab/fizz-lab.test.ts.
 
 describe("angleDelta", () => {
   it("takes the short way round", () => {
@@ -34,32 +33,13 @@ describe("seeded rng", () => {
   });
 });
 
-describe("Fizz Lab recipe", () => {
-  const mix = fizzLab.rules.find((r) => r.verb === "mix") as unknown as {
-    combos: [string, string, string][];
-    elements: Record<string, unknown>;
-    base: Record<string, string>;
-    goals: string[];
-  };
-
-  it("can discover every result from the 8 starting elements", () => {
-    const all = reachable(mix.combos, Object.values(mix.base));
-    for (const [, , r] of mix.combos) expect(all.has(r), r).toBe(true);
+describe("reachable", () => {
+  const combos: [string, string, string][] = [["a", "b", "c"], ["c", "a", "d"], ["x", "y", "z"]];
+  it("follows chains of reactions from the starting set", () => {
+    expect([...reachable(combos, ["a", "b"])].sort()).toEqual(["a", "b", "c", "d"]);
   });
-  it("has art for every element it mentions", () => {
-    for (const c of mix.combos) for (const id of c) expect(mix.elements[id], id).toBeDefined();
-  });
-  it("only asks for things that can be made", () => {
-    const results = new Set(mix.combos.map((c) => c[2]));
-    for (const g of mix.goals) expect(results.has(g), g).toBe(true);
-  });
-  it("has no duplicate pair (every pair makes exactly one thing)", () => {
-    const seen = new Set<string>();
-    for (const [a, b] of mix.combos) {
-      const k = [a, b].sort().join("+");
-      expect(seen.has(k), k).toBe(false);
-      seen.add(k);
-    }
+  it("does not invent things it can't make", () => {
+    expect(reachable(combos, ["a"]).has("c")).toBe(false);
   });
 });
 

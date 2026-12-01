@@ -4,30 +4,48 @@ import type { Game } from "../games/types";
 import { drawEmoji, drawPerson, type PersonTraits } from "./art/draw";
 import { ease } from "./fx";
 import { forSeat } from "./seats";
-import type { GameRecipe, Layer, VerbInstance } from "./types";
+import type { GameMeta, GameRecipe, Layer, VerbInstance } from "./types";
 import { VERBS } from "./verbs";
 import { World, type Thing } from "./world";
 
-// Turns a GameRecipe into a playable Game. Verbs run in recipe order; each
-// can draw on four layers. The runtime owns the frame: background, things,
-// juice, banners.
+// The runtime turns a list of behaviours into a playable Game. It owns the
+// frame — background, things, juice, banners — and the rounds; the behaviours
+// (VerbInstances) update in order and can each draw on four layers.
+//
+// Two ways to make that list:
+//   createGame(meta, build)   code-first: `build(world)` returns the behaviours,
+//                             calling kit pieces as plain functions and adding
+//                             the game's own (see src/games/fizz-lab/).
+//   createRecipeGame(recipe)  a JSON-shaped recipe: each rule is looked up in
+//                             the verb registry. A thin wrapper over createGame.
+
+/** Mark a behaviour as a sensor: it updates before everything that isn't one. */
+export function sensor<T extends VerbInstance>(v: T): T {
+  v.sense = true;
+  return v;
+}
 
 export function createRecipeGame(recipe: GameRecipe): Game {
-  const world = new World(recipe);
-  const verbs: VerbInstance[] = [];
-  const sensors: VerbInstance[] = [];
-  for (const use of recipe.rules) {
-    const def = VERBS[use.verb];
-    if (!def?.create) {
-      console.warn(`[engine] verb "${use.verb}" is not built yet — skipped`);
-      continue;
+  return createGame(recipe, (world) => {
+    const verbs: VerbInstance[] = [];
+    for (const use of recipe.rules) {
+      const def = VERBS[use.verb];
+      if (!def?.create) {
+        console.warn(`[engine] verb "${use.verb}" is not built yet — skipped`);
+        continue;
+      }
+      const v = def.create(world, use);
+      verbs.push(def.sense ? sensor(v) : v);
     }
-    const v = def.create(world, use);
-    verbs.push(v);
-    if (def.sense) sensors.push(v);
-  }
+    return verbs;
+  });
+}
+
+export function createGame(meta: GameMeta, build: (world: World) => VerbInstance[]): Game {
+  const world = new World(meta);
+  const verbs = build(world);
   // Sensors (lights, lenses) update first so rules always see this frame's state.
-  const updateOrder = [...sensors, ...verbs.filter((v) => !sensors.includes(v))];
+  const updateOrder = [...verbs.filter((v) => v.sense), ...verbs.filter((v) => !v.sense)];
 
   world.startRound = (): void => {
     world.clearThings();
@@ -51,8 +69,8 @@ export function createRecipeGame(recipe: GameRecipe): Game {
   };
 
   return {
-    id: recipe.id,
-    name: recipe.title,
+    id: meta.id,
+    name: meta.title,
     update(input: InputFrame, dt: number) {
       world.time += dt;
       world.input = input;

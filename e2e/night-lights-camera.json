@@ -4,9 +4,8 @@
   "steps": [
     { "goto": "#night-lights-camera" },
     { "customPieces": false },
-    { "drop": 2, "at": [1700, 150] },
-    { "rotate": [1700, 150], "steps": 6 },
-    { "click": [1700, 150] },
+    { "drop": 2, "at": [1860, 60] },
+    { "click": [1860, 60] },
     { "wait": 200 },
     { "expect": "window.__world.teamScore", "equals": 0, "why": "clicking a beam with nothing spotted is just a blurry photo" },
     { "drop": 1, "at": "js:(() => { const t = window.__world.withTag('hidden').find(t => !t.tags.has('shy')); return [Math.max(130, t.x - 220), t.y]; })()" },

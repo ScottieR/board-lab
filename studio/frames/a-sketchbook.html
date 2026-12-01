@@ -1,0 +1,137 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<title>Direction A · Sketchbook</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shantell+Sans:wght@400;600;800&family=Instrument+Sans:wght@500;600&display=swap">
+<style>
+/* Direction A: the app IS the sketchbook. One material (paper), drawn marks only.
+   The kid's drawing is the hero; Hoot is red pencil in the margins; UI is almost absent. */
+:root { --mat: #1f6b5a; --mat-line: #2c7d6a; --paper: #fdfdfb; --grid: #dbe6f0; --graphite: #2f2f36; --soft: #8b8f98; --red: #d8402c; --yellow: #ffe05a; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { width: 1180px; height: 820px; overflow: hidden; background: var(--mat); position: relative; font-family: "Instrument Sans", system-ui, sans-serif; color: var(--graphite);
+  background-image: linear-gradient(var(--mat-line) 1px, transparent 1px), linear-gradient(90deg, var(--mat-line) 1px, transparent 1px), linear-gradient(#3a8b77 1.5px, transparent 1.5px), linear-gradient(90deg, #3a8b77 1.5px, transparent 1.5px);
+  background-size: 40px 40px, 40px 40px, 200px 200px, 200px 200px; background-position: 10px 10px; }
+.hand { font-family: "Shantell Sans", cursive; }
+/* tools on the mat */
+.tools { position: absolute; left: 22px; top: 150px; display: grid; gap: 14px; justify-items: start; }
+.pencil { height: 26px; width: 74px; border-radius: 3px 0 0 3px; position: relative; background: var(--c); }
+.pencil::before { content: ""; position: absolute; right: -22px; top: 0; border-left: 22px solid #f0d9b5; border-top: 13px solid transparent; border-bottom: 13px solid transparent; }
+.pencil::after { content: ""; position: absolute; right: -22px; top: 8px; border-left: 8px solid var(--c); border-top: 5px solid transparent; border-bottom: 5px solid transparent; transform: translateX(-0px); margin-right: 0; right: -22px; }
+.pencil.on { width: 96px; box-shadow: 0 6px 0 rgba(0,0,0,.18); }
+.eraser { width: 62px; height: 34px; border-radius: 6px; background: linear-gradient(90deg, #f3a6b6 60%, #3d6fd0 60%); margin-top: 8px; }
+.undo { margin-top: 10px; width: 48px; height: 48px; border-radius: 50%; border: 2px solid rgba(255,255,255,.55); display: grid; place-items: center; }
+.name { position: absolute; left: 22px; top: 40px; color: #eafff6; font: 800 23px "Shantell Sans"; line-height: 1; }
+.name small { display: block; font: 500 10px "Instrument Sans"; letter-spacing: .12em; text-transform: uppercase; opacity: .7; margin-bottom: 6px; }
+/* the pad */
+.pad { position: absolute; left: 140px; top: 28px; width: 960px; height: 764px; background: var(--paper); border-radius: 6px; box-shadow: 0 14px 0 rgba(0,0,0,.16);
+  background-image: radial-gradient(var(--grid) 1.3px, transparent 1.4px); background-size: 22px 22px; }
+.gutter { position: absolute; left: 584px; top: 0; bottom: 0; width: 26px; background: linear-gradient(90deg, transparent, rgba(0,0,0,.06), transparent); }
+.gutter i { position: absolute; left: 3px; width: 20px; height: 9px; border-radius: 6px; border: 2.5px solid #9aa0a8; background: var(--paper); }
+.left { position: absolute; left: 0; top: 0; width: 584px; height: 100%; }
+.right { position: absolute; left: 610px; top: 0; right: 0; height: 100%; padding: 30px 26px 0 22px; }
+.stamp { position: absolute; left: 30px; top: 22px; font: 600 15px "Shantell Sans"; color: var(--soft); }
+svg { display: block; overflow: visible; }
+.note { position: absolute; font: 600 21px/1.15 "Shantell Sans"; color: var(--red); transform: rotate(var(--r, -2deg)); }
+h1 { margin: 6px 0 2px; font: 800 46px/1 "Shantell Sans"; letter-spacing: -.01em; }
+.sub { font: 600 18px "Shantell Sans"; color: var(--soft); margin-bottom: 18px; }
+.row { display: grid; grid-template-columns: 68px 1fr; gap: 4px 10px; align-items: center; margin-bottom: 12px; }
+.row b { font: 600 11px "Instrument Sans"; letter-spacing: .14em; text-transform: uppercase; color: var(--soft); }
+.row span { font: 600 20px/1.25 "Shantell Sans"; }
+.q { margin-top: 8px; font: 800 22px/1.2 "Shantell Sans"; color: var(--red); display: grid; grid-template-columns: 54px 1fr; gap: 10px; align-items: center; }
+.opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 14px; }
+.opt b { position: relative; z-index: 1; font-weight: 600; }
+.opt { position: relative; height: 140px; display: grid; justify-items: center; align-content: end; font: 600 16px "Shantell Sans"; white-space: nowrap; }
+.opt svg { position: absolute; left: 0; top: 0; width: 100%; height: 112px; }
+.sticky { position: absolute; left: 22px; right: 30px; bottom: 26px; height: 64px; background: var(--yellow); transform: rotate(-1deg); display: flex; align-items: center; padding: 0 18px; gap: 14px; font: 600 21px "Shantell Sans"; color: #6a5a12; box-shadow: 0 7px 0 rgba(0,0,0,.08); }
+.mic { margin-left: auto; width: 44px; height: 44px; border-radius: 50%; background: var(--graphite); display: grid; place-items: center; }
+/* index tabs */
+.tabs { position: absolute; left: 1100px; top: 70px; display: grid; gap: 8px; }
+.tab { width: 62px; height: 118px; border-radius: 0 10px 10px 0; background: #e9eef2; display: grid; place-items: center; color: #5a6470; }
+.tab span { writing-mode: vertical-rl; font: 600 15px "Shantell Sans"; }
+.tab.on { background: var(--paper); color: var(--graphite); width: 70px; }
+.tab.t2 { background: #ffd9df; } .tab.t3 { background: #d6efe0; } .tab.t4 { background: #d9e6ff; }
+</style></head>
+<body>
+  <div class="name"><small>Sketchbook</small>Hastings</div>
+  <div class="tools">
+    <div class="pencil on" style="--c:#33333a"></div>
+    <div class="pencil" style="--c:#e2478f"></div>
+    <div class="pencil" style="--c:#3f9a55"></div>
+    <div class="pencil" style="--c:#2f6fd6"></div>
+    <div class="pencil" style="--c:#f2a81d"></div>
+    <div class="eraser"></div>
+    <div class="undo"><svg width="26" height="26" viewBox="0 0 26 26"><path d="M8 5 3 10l5 5M3 10h12a7 7 0 0 1 0 14h-4" fill="none" stroke="#eafff6" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+  </div>
+
+  <div class="pad">
+    <div class="left">
+      <div class="stamp">page 3 · Nov 30</div>
+      <svg id="draw" width="560" height="392" viewBox="0 0 1000 700" style="position:absolute;left:12px;top:150px"></svg>
+      <svg id="marks" width="584" height="764" viewBox="0 0 584 764" style="position:absolute;left:0;top:0"></svg>
+      <div class="note" style="left:34px;top:92px;--r:-3deg">A fairy! What's her name?</div>
+      <div class="note" style="left:300px;top:128px;--r:2deg">watering makes<br>it grow — got it!</div>
+      <div class="note" style="left:396px;top:590px;--r:-2deg">a magic flower?</div>
+    </div>
+    <div class="gutter" id="gutter"></div>
+    <div class="right">
+      <svg id="owl" width="64" height="64" viewBox="0 0 64 64" style="position:absolute;right:30px;top:24px"></svg>
+      <div class="sub">Hoot's notes</div>
+      <h1>Fairy Garden</h1>
+      <div class="sub">so far…</div>
+      <div class="row"><b>You do</b><span>Tip the watering can to make flowers grow</span></div>
+      <div class="row"><b>To win</b><span>Fill the fairy book together</span></div>
+      <div class="row"><b>Pieces</b><span><svg id="pieces" width="250" height="62" viewBox="0 0 250 62"></svg></span></div>
+      <svg id="rule" width="330" height="10" viewBox="0 0 330 10"></svg>
+      <div class="q"><svg id="owl2" width="54" height="54" viewBox="0 0 64 64"></svg>When do the fairies come out?</div>
+      <div class="opts">
+        <div class="opt"><svg id="o1" viewBox="0 0 100 112"></svg><b>At night</b></div>
+        <div class="opt"><svg id="o2" viewBox="0 0 100 112"></svg><b>In the rain</b></div>
+        <div class="opt"><svg id="o3" viewBox="0 0 100 112"></svg><b>At sunrise</b></div>
+      </div>
+      <div class="sticky">Or tell Hoot…<div class="mic"><svg width="18" height="24" viewBox="0 0 18 24"><rect x="5" y="1" width="8" height="13" rx="4" fill="#fdfdfb"/><path d="M2 11a7 7 0 0 0 14 0M9 18v5" stroke="#fdfdfb" stroke-width="2" fill="none" stroke-linecap="round"/></svg></div></div>
+    </div>
+  </div>
+  <div class="tabs">
+    <div class="tab on"><span>Idea</span></div>
+    <div class="tab t2"><span>Characters</span></div>
+    <div class="tab t3"><span>Rules</span></div>
+    <div class="tab t4"><span>On the Board</span></div>
+  </div>
+
+<script src="kid.js"></script>
+<script>
+const RED = "#d8402c", G = "#2f2f36";
+document.getElementById("draw").innerHTML = kidDrawing();
+// Hoot's red-pencil marks over the drawing (page coordinates)
+const m = sketchKit(5);
+document.getElementById("marks").innerHTML =
+  m.ring(152, 348, 112, 108, RED, 2.6, "none", 0, 0.9) +
+  m.path([[150, 128], [144, 180], [140, 238]], RED, 2.4) +
+  m.path([[360, 196], [352, 262], [338, 318]], RED, 2.4) + m.path([[326, 304], [338, 320], [352, 306]], RED, 2.4) +
+  m.ring(398, 330, 86, 78, RED, 2.6, "none", 0, 0.9) +
+  m.path([[452, 586], [430, 520], [418, 420]], RED, 2.4);
+const g = document.getElementById("gutter");
+for (let i = 0; i < 26; i++) { const e = document.createElement("i"); e.style.top = 16 + i * 28.6 + "px"; g.appendChild(e); }
+// Hoot, drawn in red pencil
+function owl(el, seed) {
+  const k = sketchKit(seed, 0.5);
+  el.innerHTML = k.ring(32, 36, 22, 24, RED, 2.6) + k.path([[14, 18], [20, 8], [27, 17]], RED, 2.6) + k.path([[37, 17], [44, 8], [50, 18]], RED, 2.6) +
+    k.ring(24, 30, 7, 7, RED, 2.4) + k.ring(40, 30, 7, 7, RED, 2.4) + k.path([[24, 30], [24.5, 30.5]], RED, 4) + k.path([[40, 30], [40.5, 30.5]], RED, 4) +
+    k.path([[29, 39], [32, 44], [35, 39]], RED, 2.4) + k.path([[22, 48], [27, 52], [32, 48], [37, 52], [42, 48]], RED, 2);
+}
+owl(document.getElementById("owl"), 3); owl(document.getElementById("owl2"), 9);
+const pk = sketchKit(21, 0.5);
+document.getElementById("pieces").innerHTML =
+  pk.ring(30, 30, 24, 24, G, 2.4) + pk.path([[20, 24], [36, 23], [38, 38], [19, 39], [20, 24]], "#2f6fd6", 2.4) + pk.path([[36, 27], [46, 22]], "#2f6fd6", 2.4) +
+  pk.ring(112, 30, 24, 24, G, 2.4) + pk.path([[106, 18], [118, 18]], "#e2478f", 2.4) + pk.path([[108, 19], [108, 26], [100, 40], [124, 40], [116, 26], [116, 19]], "#e2478f", 2.4) +
+  pk.ring(194, 30, 24, 24, G, 2.4) + pk.path([[184, 20], [204, 20], [204, 42], [184, 42], [184, 20]], "#3f9a55", 2.4) + pk.path([[190, 30], [191, 31]], "#f2a81d", 5) + pk.path([[198, 35], [199, 36]], "#f2a81d", 5) +
+  `<g font-family="Shantell Sans" font-size="13" font-weight="600" fill="#8b8f98"><text x="58" y="34">can</text><text x="140" y="34">potion</text><text x="222" y="34">jar</text></g>`;
+document.getElementById("rule").innerHTML = sketchKit(2).path([[2, 5], [80, 4], [170, 6], [260, 4], [328, 5]], "#c9ced6", 2);
+const ok = sketchKit(31, 0.6);
+const frame = (k) => k.box(4, 4, 92, 104, G, 2.4, "#fff");
+document.getElementById("o1").innerHTML = frame(ok) + ok.path([[58, 26], [44, 34], [40, 50], [50, 64], [66, 66], [54, 56], [50, 42], [58, 26]], "#2f6fd6", 2.6) + ok.path([[30, 30], [31, 31]], "#f2a81d", 5) + ok.path([[72, 40], [73, 41]], "#f2a81d", 5);
+document.getElementById("o2").innerHTML = frame(ok) + ok.ring(42, 40, 16, 12, G, 2.4) + ok.ring(60, 38, 18, 14, G, 2.4) + ok.path([[38, 58], [35, 68]], "#2f6fd6", 3) + ok.path([[52, 58], [49, 68]], "#2f6fd6", 3) + ok.path([[66, 58], [63, 68]], "#2f6fd6", 3);
+let rays = ""; for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; rays += ok.path([[50 + Math.cos(a) * 22, 46 + Math.sin(a) * 22], [50 + Math.cos(a) * 31, 46 + Math.sin(a) * 31]], "#f2a81d", 2.6); }
+document.getElementById("o3").innerHTML = frame(ok) + ok.ring(50, 46, 15, 15, "#f2a81d", 2.8) + rays;
+</script>
+</body></html>

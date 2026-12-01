@@ -1,12 +1,12 @@
-import type { VerbUse } from "../types";
+import type { VerbParams } from "../types";
 
-export const num = (u: VerbUse, k: string, d: number): number =>
+export const num = (u: VerbParams, k: string, d: number): number =>
   typeof u[k] === "number" ? (u[k] as number) : d;
-export const str = (u: VerbUse, k: string, d: string): string =>
+export const str = (u: VerbParams, k: string, d: string): string =>
   typeof u[k] === "string" ? (u[k] as string) : d;
-export const bool = (u: VerbUse, k: string, d: boolean): boolean =>
+export const bool = (u: VerbParams, k: string, d: boolean): boolean =>
   typeof u[k] === "boolean" ? (u[k] as boolean) : d;
-export const list = <T,>(u: VerbUse, k: string, d: T[]): T[] =>
+export const list = <T,>(u: VerbParams, k: string, d: T[]): T[] =>
   Array.isArray(u[k]) ? (u[k] as T[]) : d;
 
 export const rand = (a: number, b: number): number => a + Math.random() * (b - a);
