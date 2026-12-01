@@ -334,6 +334,46 @@ class Run:
             return f"two-finger twist poured nothing (teamScore {score})"
         return None
 
+    async def c_fairy(self):
+        """Fairy Garden by touch alone: plant with one finger, pour with a two-finger twist, welcome with a tap."""
+        await self.goto_game("fairy-garden")
+        if await self.js("window.__world.recipe.id") != "fairy-garden":
+            return "#fairy-garden did not load Fairy Garden"
+        await self.clear()
+        await self.pg.wait_for_timeout(1500)
+        bed = "window.__fairy.state.beds.find(b => b.id === 'S3')"
+        # one finger carries a Tootlebell seed from the dish to the bed nearest the tray
+        await self.f.down(3, *await self.client(66, 435))
+        await self.pg.wait_for_timeout(80)
+        await self.f.slide(3, *await self.client(380, 750), steps=12)
+        await self.f.up(3)
+        await self.pg.wait_for_timeout(200)
+        if await self.js(bed + ".seed") != "tootlebell":
+            return "a one-finger drag from the seed dish did not plant the seed"
+        await self.tap_chip(1)
+        can = await self.piece(1)
+        if not can or math.hypot(can["x"] - 380, can["y"] - 750) > 300:
+            return "Can A from the tray did not land beside the bed"
+        await self.twist(1, 150, start_deg=180.0)
+        await self.pg.wait_for_timeout(600)
+        if not await self.js(bed + ".bloomed"):
+            return f"a two-finger twist of 150 degrees should pour three drops and bloom it (water {await self.js(bed + '.water')})"
+        # no lantern on the table: tap beside the rustling bloom, then carry the sprite to the book
+        await self.f.tap(*await self.client(380 + 130, 750 - 60))
+        await self.pg.wait_for_timeout(1400)
+        loose = await self.js("window.__fairy.state.loose.map(l => [l.x, l.y])")
+        if len(loose) != 1:
+            return "tapping beside the rustling bloom did not call the sprite out"
+        await self.f.down(4, *await self.client(*loose[0]))
+        await self.pg.wait_for_timeout(80)
+        await self.f.slide(4, *await self.client(800, 1000), steps=12)
+        await self.f.up(4)
+        await self.pg.wait_for_timeout(900)
+        await self.pg.screenshot(path=os.path.join(OUT, f"{self.label}-fairy.png"))
+        if await self.js("window.__world.teamScore") != 1:
+            return "dragging the sprite to the Fairy Book did not welcome it"
+        return None
+
     async def c_camera(self):
         await self.goto_game("night-lights-camera")
         if await self.js("window.__world.recipe.id") != "night-lights-camera":
@@ -414,6 +454,7 @@ async def full(browser, player):
     await r.check("dragging a piece onto the tray lifts it", r.c_drag_to_tray)
     await r.check("menu lists the games and switches game", r.c_menu_switch)
     await r.check("#fizz-lab: two beakers + a two-finger twist make a reaction", r.c_fizz)
+    await r.check("#fairy-garden: plant with a finger, pour with a two-finger twist, tap and carry the sprite to the book", r.c_fairy)
     await r.check("#night-lights-camera, custom pieces ON: a short tap on the lantern clicks", r.c_camera)
     await r.check("no page errors" + (" and no network requests" if player else ""), r.c_quiet)
     await ctx.close()

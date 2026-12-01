@@ -490,7 +490,8 @@ export function gardenView(world: World, garden: Garden): VerbInstance {
         const eyeA = duck < 0.2 ? 1 - duck / 0.2 : 1;
         const look = st.pieces.get(w.lookAt);
         const la = look && t - (look.still?.movedAt ?? -9) < 1.2 ? Math.atan2(look.y - hy, look.x - hx) : Math.PI / 2;
-        for (const ex of [-9, 9]) {
+        // two eyes in the petals while it is down; once its head is up it has its own
+        if (peek < 0.3) for (const ex of [-9, 9]) {
           g.fillStyle = hexA("#ffffff", eyeA);
           g.beginPath(); g.arc(hx + ex, hy - 10, 7.5, 0, TAU); g.fill();
           g.fillStyle = hexA("#16101f", eyeA);
