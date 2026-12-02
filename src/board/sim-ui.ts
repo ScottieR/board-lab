@@ -86,7 +86,7 @@ export function createSimUi(space: Space, handlers: SimUiHandlers): SimUi {
   const help = el("div", "sim-help");
   help.innerHTML = `<b>Piece Simulator</b> (desktop only · <kbd>?</kbd> to hide)<br>
     <kbd>1</kbd>–<kbd>9</kbd> drop Piece with that glyph id &nbsp;·&nbsp; drag to move<br>
-    wheel rotate (<kbd>Shift</kbd> fine) &nbsp;·&nbsp; <kbd>H</kbd> hand on/off<br>
+    drag the arrow to turn &nbsp;·&nbsp; wheel rotate (<kbd>Shift</kbd> fine) &nbsp;·&nbsp; <kbd>H</kbd> hand on/off<br>
     hold <kbd>K</kbd> click the piece &nbsp;·&nbsp; <kbd>P</kbd> custom pieces on/off<br>
     right-click / <kbd>⌫</kbd> lift &nbsp;·&nbsp; click empty = finger &nbsp;·&nbsp; <kbd>C</kbd> clear`;
   document.body.appendChild(help);
@@ -140,8 +140,8 @@ export function createSimUi(space: Space, handlers: SimUiHandlers): SimUi {
     customLabel.textContent = "Custom pieces";
     customBtn.setAttribute("aria-checked", String(custom));
     tips.textContent = custom
-      ? "Drag a piece to move it. Hold it and twist with a second finger to turn it. Tap a piece to press its button."
-      : "Drag a piece to move it. Hold it and twist with a second finger to turn it. Tap right beside a piece to click it.";
+      ? "Drag a piece to move it. Press its arrow and drag around to turn it. Tap a piece to press its button."
+      : "Drag a piece to move it. Press its arrow and drag around to turn it. Tap right beside a piece to click it.";
     help.hidden = touch || helpHidden;
     root.classList.toggle("sim-touch", touch);
   };
