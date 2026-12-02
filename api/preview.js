@@ -36,7 +36,7 @@ async function ask(messages, ms) {
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST", signal: AbortSignal.timeout(ms),
     headers: { "content-type": "application/json", "x-api-key": process.env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01" },
-    body: JSON.stringify({ model: MODEL, max_tokens: 7500, thinking: { type: "disabled" }, system: SYSTEM, messages }),
+    body: JSON.stringify({ model: MODEL, max_tokens: 7500, thinking: { type: "between_tools" }, system: SYSTEM, messages }),
   });
   const body = await res.json().catch(() => ({}));
   if (res.status === 429 || res.status === 529) throw Object.assign(new Error("rate_limited"), { status: 429 });
