@@ -528,7 +528,7 @@ async function critique() {
 function setBusy() {
   $("#send").disabled = busy;
   document.querySelectorAll("#build, #amp").forEach((b) => (b.disabled = busy || !design || !design.title));
-  const lk = $("#look"); if (lk) lk.disabled = busy;
+  const lk = $("#showhoot"), lk2 = $("#look"); if (lk) lk.disabled = busy; if (lk2) lk2.disabled = busy;
 }
 
 // ---------------------------------------------------------------- sketch → board
@@ -700,7 +700,7 @@ function renderGame() {
         ${Array.from({ length: pagesN }, (_, i) => `<button class="pg" type="button" data-pg="${i}" aria-pressed="${i === pageIx}" aria-label="Page ${i + 1}">${i + 1}</button>`).join("")}
         ${pagesN < MAX_PAGES ? `<button class="pg" type="button" id="pg-add" aria-label="New page">+</button>` : ""}
         <span class="grow"></span>
-        <button class="btn" type="button" id="look">Show Hoot</button>
+        <button class="btn" type="button" id="showhoot">Show Hoot</button>
       </div>
     </div>`;
   const scene = $("#scene");
@@ -714,7 +714,7 @@ function renderGame() {
   $("#eraser").onclick = () => { erasing = !erasing; $("#eraser").setAttribute("aria-pressed", String(erasing));
     sk.querySelectorAll(".ink").forEach((x) => x.setAttribute("aria-pressed", String(!erasing && +x.dataset.pen === pen))); };
   $("#undo").onclick = () => { undoOp(); drawPage(scene, pg); $("#undo").disabled = !undoStack.length; };
-  $("#look").onclick = lookNow;
+  $("#showhoot").onclick = lookNow;
   sk.querySelectorAll("[data-pg]").forEach((b) => (b.onclick = () => { if (!who) return; pageIx = +b.dataset.pg; undoStack = []; renderGame(); }));
   if ($("#pg-add")) $("#pg-add").onclick = () => { if (!who) return quiet("note", "First tap your name at the top."); design.pages.push(newPage()); pageIx = design.pages.length - 1; undoStack = []; renderGame(); };
 
@@ -1013,7 +1013,7 @@ async function openPreview(again) {
     body.innerHTML = ""; body.appendChild(f);
     note.textContent = "A quick sketch, not the finished game. Use the piece tray at the bottom to try pieces.";
   } catch (e) {
-    body.innerHTML = `<p class="pvwait">${e && e.code === "rate_limited" ? "Hoot needs a breather. Try again in a little while." : "Hoot couldn't finish the sketch. Tap “Make it again”."}</p>`;
+    body.innerHTML = `<p class="pvwait">${e && e.code === "rate_limited" ? "Hoot needs a breather. Try again in a little while." : "Hoot couldn't finish the sketch. Tap “Make it again”." + (e && e.message && !/^HTTP|failed to fetch/i.test(e.message) ? ` <small>(${esc(String(e.message).slice(0, 140))})</small>` : "")}</p>`;
   }
 }
 
