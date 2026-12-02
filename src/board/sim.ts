@@ -16,6 +16,7 @@ import type { Space } from "./space";
 // Controls (shown in the on-screen help, toggle with ?):
 //   1-9        drop a Piece with that glyphId under the mouse
 //   drag       move a Piece (it reports isTouched=true while held)
+//   drag its arrow   press the arrow (nose) on a Piece and drag it around to turn the Piece
 //   wheel      rotate the Piece under the mouse (Shift = fine)
 //   H          toggle "hand resting on" the Piece under the mouse
 //   K (hold)   click the Piece under the mouse — as a printed button press when
@@ -34,6 +35,7 @@ import type { Space } from "./space";
 //   short tap on a piece with custom pieces ON: presses its printed button
 
 const PIECE_RADIUS = 84; // board px; matches the SDK sample's piece disc
+const NOSE_GRAB = 46; // board px: how close to the arrow tip counts as grabbing the arrow
 
 interface SimPiece {
   contactId: number;
@@ -74,6 +76,7 @@ interface SimFinger {
 /** What each active pointer (mouse, finger, pen) is doing. */
 type Pointer = { t0: number; x0: number; y0: number; moved: number } & (
   | { kind: "drag"; piece: SimPiece; dx: number; dy: number }
+  | { kind: "rotate"; piece: SimPiece; off: number }
   | { kind: "twist"; piece: SimPiece; last: number | null; turned: number; x: number; y: number }
   | { kind: "finger"; finger: SimFinger }
 );
@@ -91,6 +94,15 @@ export function startSimulator(
   let kPiece: SimPiece | null = null;
   let mouse = { x: BOARD_CENTER.x, y: BOARD_CENTER.y };
   let pickGame: (id: string) => void = () => {};
+
+  /** The piece whose arrow (nose) is under this point, if any. Checked before the body, so pressing the arrow turns instead of drags. */
+  const noseHit = (x: number, y: number): SimPiece | undefined => {
+    for (let i = pieces.length - 1; i >= 0; i--) {
+      const p = pieces[i], a = (p.orientation * Math.PI) / 180, r = PIECE_RADIUS - 4;
+      if (Math.hypot(p.x + Math.cos(a) * r - x, p.y + Math.sin(a) * r - y) <= NOSE_GRAB) return p;
+    }
+    return undefined;
+  };
 
   const hit = (x: number, y: number): SimPiece | undefined => {
     for (let i = pieces.length - 1; i >= 0; i--) {
@@ -189,6 +201,7 @@ export function startSimulator(
     const touch = e.pointerType !== "mouse";
     if (touch) ui.noteTouch();
     mouse = b;
+    const nose = e.button === 2 ? undefined : noseHit(b.x, b.y);
     const p = hit(b.x, b.y);
     if (e.button === 2) {
       if (p) lift(p);
@@ -205,7 +218,13 @@ export function startSimulator(
         for (const q of pointers.values()) if (q.kind === "drag" && !twistOf(q.piece)) twist = q.piece;
       }
     }
-    if (p && !dragOf(p)) {
+    if (nose && !dragOf(nose) && ![...pointers.values()].some((q) => q.kind === "rotate" && q.piece === nose)) {
+      // Pressing the arrow: turn the piece by dragging the arrow around it (a hand turning it in place).
+      const a0 = angleTo(nose, b.x, b.y);
+      pointers.set(e.pointerId, { ...base, kind: "rotate", piece: nose, off: (a0 ?? nose.orientation) - nose.orientation });
+      nose.dragging = true; nose.dirty = true;
+      pieces.splice(pieces.indexOf(nose), 1); pieces.push(nose);
+    } else if (p && !dragOf(p)) {
       pointers.set(e.pointerId, { ...base, kind: "drag", piece: p, dx: p.x - b.x, dy: p.y - b.y });
       p.dragging = true;
       p.dirty = true;
@@ -237,6 +256,9 @@ export function startSimulator(
       ptr.piece.y = b.y + ptr.dy;
       ptr.piece.dirty = true;
       ui.setTrayHot(ui.overTray(e.clientX, e.clientY));
+    } else if (ptr.kind === "rotate") {
+      const a = angleTo(ptr.piece, b.x, b.y);
+      if (a !== null) { ptr.piece.orientation = (((a - ptr.off) % 360) + 360) % 360; ptr.piece.dirty = true; }
     } else if (ptr.kind === "twist") {
       ptr.x = b.x;
       ptr.y = b.y;
@@ -275,6 +297,8 @@ export function startSimulator(
         p.pressing = true;
         p.pressUntil = now + Math.max(PRESS_MIN_MS, now - ptr.t0);
       }
+    } else if (ptr.kind === "rotate") {
+      ptr.piece.dragging = false; ptr.piece.dirty = true;
     } else if (ptr.kind === "twist") {
       // The second finger only tapped (no twist): that's a finger tap on the
       // table — e.g. holding a lantern and tapping beside it to click.
@@ -400,6 +424,8 @@ export function startSimulator(
         ctx.setLineDash([10, 8]);
         ctx.stroke();
         ctx.setLineDash([]);
+        // grab handle behind the arrow: press it and drag to turn the piece
+        ctx.beginPath(); ctx.arc(PIECE_RADIUS - 4, 0, 26, 0, Math.PI * 2); ctx.fillStyle = p.dragging ? "rgba(255,216,77,0.35)" : "rgba(255,255,255,0.14)"; ctx.fill();
         // facing notch
         ctx.beginPath();
         ctx.moveTo(PIECE_RADIUS - 18, -12);
