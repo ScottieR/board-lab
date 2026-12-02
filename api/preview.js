@@ -59,7 +59,7 @@ export async function POST(request) {
       messages.push({ role: "assistant", content: code.slice(0, 20000) }, { role: "user", content: `That did not work: ${problem}. Reply with the corrected full code only.` });
       code = await ask(messages, left); problem = check(code);
     }
-    if (problem) return json({ error: "bad_code", message: "Hoot wrote a sketch that would not run (" + problem + "). Try again." }, 502);
+    if (problem) return json({ error: "bad_code", head: code.slice(0, 160), tail: code.slice(-200), len: code.length, message: "Hoot wrote a sketch that would not run (" + problem + "). Try again." }, 502);
     return json({ code, model: MODEL });
   } catch (e) { return fail(e); }
 }
