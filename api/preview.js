@@ -31,6 +31,7 @@ export function check(code) {
   try { new Function("api", code); } catch (e) { return "syntax error: " + e.message; }
   return null;
 }
+let last = {};
 async function ask(messages, ms) {
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST", signal: AbortSignal.timeout(ms),
@@ -40,6 +41,7 @@ async function ask(messages, ms) {
   const body = await res.json().catch(() => ({}));
   if (res.status === 429 || res.status === 529) throw Object.assign(new Error("rate_limited"), { status: 429 });
   if (!res.ok) throw Object.assign(new Error(body?.error?.message || `Claude answered ${res.status}`), { status: 502 });
+  last = { stop: body.stop_reason, usage: body.usage, types: (body.content || []).map((p) => p.type) };
   return clean((body.content || []).filter((p) => p.type === "text").map((p) => p.text).join(""));
 }
 export async function POST(request) {
@@ -59,7 +61,7 @@ export async function POST(request) {
       messages.push({ role: "assistant", content: code.slice(0, 20000) }, { role: "user", content: `That did not work: ${problem}. Reply with the corrected full code only.` });
       code = await ask(messages, left); problem = check(code);
     }
-    if (problem) return json({ error: "bad_code", head: code.slice(0, 160), tail: code.slice(-200), len: code.length, message: "Hoot wrote a sketch that would not run (" + problem + "). Try again." }, 502);
+    if (problem) return json({ error: "bad_code", info: last, head: code.slice(0, 160), tail: code.slice(-200), len: code.length, message: "Hoot wrote a sketch that would not run (" + problem + "). Try again." }, 502);
     return json({ code, model: MODEL });
   } catch (e) { return fail(e); }
 }
