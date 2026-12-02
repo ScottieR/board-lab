@@ -15,6 +15,17 @@ export function artPrompt({ name, role, look, world, palette }) {
     "Do not include any text, letters, numbers, labels, logos, frames or borders. Do not show more than one figure.",
   ].filter(Boolean).join("\n");
 }
+export function piecePrompt({ name, role, look, world, palette, shape, color }) {
+  return [
+    `One physical game piece for a family tabletop game, shown as a beautiful product photograph of a 3D-printed collectible: "${name}"${role ? `, ${role}` : ""}.`,
+    look ? `What it is and how it looks: ${look}.` : "",
+    world ? `The game's world: ${world}.` : "",
+    `Main colour ${color || "a warm yellow"}; accents from: ${(Array.isArray(palette) ? palette : []).slice(0, 4).join(", ") || "soft pastels"}.`,
+    "It is a hand-sized toy figure sitting on a short round dark grey base (a game-piece disc), made of smooth glossy resin with soft rounded edges, tiny painted details and a faint rim light, seen from slightly above in three-quarter view, with a warm top-left key light and a soft contact shadow.",
+    "Show the whole piece once, centred, filling most of the frame, on a plain flat deep-blue (#1f2747) background with nothing else in the picture.",
+    "Do not include any text, letters, numbers, labels, logos, hands, frames or borders. Do not show more than one piece.",
+  ].filter(Boolean).join("\n");
+}
 export async function POST(request) {
   const locked = gate(request); if (locked) return locked;
   try {
@@ -23,8 +34,9 @@ export async function POST(request) {
     const name = String(b.name || "").slice(0, 60), designId = String(b.designId || "").replace(/[^a-z0-9_-]/gi, "").slice(0, 40);
     if (!name || !designId) return json({ error: "bad_request" }, 400);
     if (!(await underDailyLimit("art", +(process.env.ART_DAILY_LIMIT || 40), MODEL, name))) return json({ error: "rate_limited" }, 429);
-    const parts = [{ text: artPrompt({ name, role: String(b.role || "").slice(0, 80), look: String(b.look || "").slice(0, 300), world: String(b.world || "").slice(0, 120), palette: b.palette }) }];
-    if (typeof b.sketch === "string" && b.sketch.length < 3e6) parts.push({ inline_data: { mime_type: "image/png", data: b.sketch } });
+    const make = b.kind === "piece" ? piecePrompt : artPrompt;
+    const parts = [{ text: make({ shape: String(b.shape || "").slice(0, 20), color: String(b.color || "").slice(0, 9), name, role: String(b.role || "").slice(0, 80), look: String(b.look || "").slice(0, 300), world: String(b.world || "").slice(0, 120), palette: b.palette }) }];
+    if (b.kind !== "piece" && typeof b.sketch === "string" && b.sketch.length < 3e6) parts.push({ inline_data: { mime_type: "image/png", data: b.sketch } });
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
       method: "POST", signal: AbortSignal.timeout(110_000),
       headers: { "content-type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY },

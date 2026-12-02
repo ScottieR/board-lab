@@ -109,6 +109,8 @@ button:disabled { opacity: .45; cursor: default; }
 .lkcard .sw { display: flex; gap: 6px; } .lkcard .sw u { width: 28px; height: 28px; border-radius: 50%; box-shadow: inset 0 0 0 2px rgba(255,255,255,.35); }
 .pcgrid { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
 .pccard { display: grid; grid-template-columns: 124px 1fr; gap: 14px; background: #1b1f3a; color: #fff; border-radius: 22px; padding: 14px 16px; box-shadow: inset 0 0 0 2px rgba(255,255,255,.12); }
+.pcimg { width: 124px; height: 124px; object-fit: cover; border-radius: 14px; background: #1f2747; display: block; }
+.pcwait { position: relative; } .pcwait span { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font-size: 11px; color: #c8cdf0; }
 .pcart svg { width: 124px; height: auto; background: rgba(255,255,255,.06); border-radius: 14px; }
 .pctxt { display: grid; gap: 6px; min-width: 0; align-content: start; } .pctxt b { font: 800 18px var(--f); } .pctxt b small { display: block; font: 500 13px var(--f); opacity: .75; }
 .pctxt p { margin: 0; font: 500 14px/1.35 var(--f); } .pctxt .cap { display: block; }
@@ -278,6 +280,7 @@ const curPage = () => { if (!design) design = {}; if (!Array.isArray(design.page
 const hasInk = (d) => !!(d && Array.isArray(d.pages) && d.pages.some((p) => p.strokes && p.strokes.length));
 const leanDesign = (d) => { if (!d) return {}; const { pages, review, preview, ...lean } = d;
   if (Array.isArray(lean.characters)) lean.characters = lean.characters.map((c) => { if (!c) return c; const { art, ...rest } = c; return rest; });
+  if (Array.isArray(lean.pieces)) lean.pieces = lean.pieces.map((p) => { if (!p) return p; const { art, ...rest } = p; return rest; });
   return lean; };
 const CHECK_NAMES = { verb: "One clear move", turns: "No waiting", failure: "Funny fails", learning: "Learning in the move", ethics: "Fair and kind", ages: "Big and little" };
 const FILLABLE = ["hook", "equalizer", "learning", "ending", "littlestRole", "toyMode", "twist"];
@@ -436,9 +439,11 @@ async function pageImage(pg) {
 function mergeDesign(patch) {
   const pages = design && design.pages, review = design && design.review, finalized = design && design.finalized;
   const keep = [...new Set([...((design && design.mustKeep) || []), ...(Array.isArray(patch.mustKeep) ? patch.mustKeep : [])].map(String))].slice(0, 12);
+  const oldPieces = (design && design.pieces) || [];
   const art = new Map(((design && design.characters) || []).filter((c) => c && c.art).map((c) => [c.name, c.art]));
   const decided = [...new Set([...((design && design.decided) || []), ...(Array.isArray(patch.decided) ? patch.decided : [])].map((x) => String(x).slice(0, 90)))].filter((x) => !((design && design.removed) || []).includes(x)).slice(-30);
   design = { ...(design || {}), ...patch, mustKeep: keep, decided };
+  if (oldPieces.length && Array.isArray(design.pieces)) design.pieces.forEach((p, i) => { const o = oldPieces.find((x) => x && x.role === p.role) || oldPieces[i]; if (p && o && !p.look3d && o.look3d) { p.look3d = o.look3d; if (o.art) p.art = o.art; } });
   if (art.size && Array.isArray(design.characters)) for (const c of design.characters) if (c && art.has(c.name)) c.art = art.get(c.name);
   if (pages) design.pages = pages; if (review) design.review = review; if (finalized) design.finalized = true;
 }
@@ -668,6 +673,7 @@ function boardSVG(d) {
     const [x, y] = PSPOT[i], col = tok[i % tok.length], finger = /finger/i.test(p.piece || "");
     const body = finger
       ? disc(x, y, 0, 0.8, "none", `stroke="${col}" stroke-width="4" stroke-dasharray="2 8" stroke-linecap="round"`) + disc(x, y, 0, 0.3, col)
+      : artUrl(p.art) ? (() => { const [px, py] = iso(x, y, 0); return disc(x + 0.25, y + 0.25, 0, 1.0, "rgba(0,0,0,.35)") + `<image href="${esc(p.art)}" x="${(px - 30).toFixed(1)}" y="${(py - 56).toFixed(1)}" width="60" height="60" preserveAspectRatio="xMidYMid meet"/>`; })()
       : disc(x + 0.25, y + 0.25, 0, 1.0, "rgba(0,0,0,.35)") + cyl(x, y, 0, 0.3, 0.85, "#3a3d4a") + cyl(x, y, 0.3, 1.5, 0.6, col) + cyl(x, y, 1.5, 1.72, 0.3, shade(col, 1.25));
     items.push({ k: x + y, s: body + label(x, y, p.role) });
   });
@@ -865,7 +871,7 @@ function openDesign(r) {
   $("#log").innerHTML = ""; bub = { text: "", choices: [], onPick: null, note: "", you: "", thinking: false, idea: null, ack: "", card: null };
   for (const t of turns.slice(-20)) quiet(t.role, t.text);
   if (!bub.text) quiet("hoot", `Here's ${design && design.title ? design.title : "your idea"}. What should we change?`);
-  selectTab("game"); renderGame();
+  selectTab("game"); renderGame(); wantArt();
 }
 
 // ---------------------------------------------------------------- pick a look, and the ready checklist
@@ -925,6 +931,8 @@ function pieceChecks(p) {
   out.push([true, "The glyph underside stays flat and bare on the glass"]);
   return out;
 }
+const artUrl = (u) => typeof u === "string" && /^https:\/\//.test(u);
+const pieceArt = (p) => artUrl(p.art) ? `<img class="pcimg" src="${esc(p.art)}" alt="${esc(p.role)}">` : `<div class="pcwait">${pieceSVG(p)}${WEB && health.art ? `<span>Painting a picture…</span>` : ""}</div>`;
 function pieceSVG(p) {
   const v = p.look3d || {}, b = BASES[baseOf(p)], sc = 1.55, gy = 128, cx = 60;
   const w = Math.max(14, Math.min(100, (+v.widthMm || b.d + 4) * sc * 0.9)), h = Math.max(14, Math.min(106, (+v.heightMm || 40) * sc * 0.9)), col = HEX.test(v.color) ? v.color : "#ffd166";
@@ -960,7 +968,7 @@ async function openPieces() {
   const ov = document.createElement("div"); ov.className = "pvwrap"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-label", "Design the pieces");
   ov.innerHTML = `<div class="pvbar"><b>The pieces for ${esc(design.title)}</b><span class="pvnote">Sizes are guesses until we measure your real pieces.</span><button class="btn" type="button" id="pc-close">Back to Hoot</button></div><div class="pvbody looks"><p class="pvwait">Hoot is designing the pieces…</p></div>`;
   document.body.appendChild(ov);
-  const close = () => { ov.remove(); safeRender(); }; ov.querySelector("#pc-close").onclick = close;
+  const close = () => { ov.remove(); onArt = null; safeRender(); }; ov.querySelector("#pc-close").onclick = close;
   const body = ov.querySelector(".pvbody");
   const apply = (out) => { for (const r of (out && Array.isArray(out.pieces) ? out.pieces : [])) { const p = design.pieces[+r.index]; if (!p) continue;
     p.look3d = { icon: String(r.icon || "").slice(0, 4), category: ["Pawn", "Action", "Reaction"].includes(r.category) ? r.category : "Action", base: String(r.base || p.piece || "").slice(0, 30), shape: SHAPES.includes(r.shape) ? r.shape : "cylinder", color: HEX.test(r.color) ? r.color : "#ffd166",
@@ -968,18 +976,19 @@ async function openPieces() {
       onScreen: String(r.onScreen || "").slice(0, 120), sensed: String(r.sensed || "").slice(0, 120), print: String(r.print || "").slice(0, 140), reuse: String(r.reuse || "").slice(0, 100) }; } };
   const draw = () => {
     body.innerHTML = `<div class="lkgrid pcgrid">${design.pieces.map((p, i) => { const v = p.look3d; if (!v) return "";
-      return `<article class="pccard"><div class="pcart">${pieceSVG(p)}</div><div class="pctxt"><b>${esc(v.icon)} ${esc(p.role)} <small>${esc(v.category)} · ${esc(p.count ? p.count + " × " : "")}${esc(v.base)} · ${esc(p.how || "")}</small></b>
+      return `<article class="pccard"><div class="pcart">${pieceArt(p)}</div><div class="pctxt"><b>${esc(v.icon)} ${esc(p.role)} <small>${esc(v.category)} · ${esc(p.count ? p.count + " × " : "")}${esc(v.base)} · ${esc(p.how || "")}</small></b>
         <p><span class="cap">On the table</span>${esc(v.onScreen)}</p><p><span class="cap">Board feels</span>${esc(v.sensed)}</p>
         <p><span class="cap">To print</span>${esc(v.print)}${v.mechanism && v.mechanism !== "none" ? ` · ${esc(v.mechanism)}` : ""}</p>${v.reuse ? `<p><span class="cap">Also for</span>${esc(v.reuse)}</p>` : ""}
         <ul class="pcchk">${pieceChecks(p).map(([ok, t]) => `<li class="${ok ? "ok" : "no"}">${ok ? "✓" : "!"} ${esc(t)}</li>`).join("")}</ul>
         <form class="dedit" data-i="${i}"><input maxlength="120" placeholder="Change it: “make it a cat”, “taller”…" aria-label="Change this piece"><button class="btn" type="submit">Redo</button></form></div></article>`; }).join("")}</div>`;
     body.querySelectorAll(".dedit").forEach((f) => (f.onsubmit = async (e) => { e.preventDefault(); const t = f.querySelector("input").value.trim(); if (!t) return;
       f.querySelector("button").disabled = true; f.querySelector("button").textContent = "…";
-      try { apply(await sample.json(piecesPrompt(t, +f.dataset.i), { modelTier: "default", cache: false })); save(); } catch {}
+      try { delete design.pieces[+f.dataset.i].art; apply(await sample.json(piecesPrompt(t, +f.dataset.i), { modelTier: "default", cache: false })); save(); wantArt(); } catch {}
       if (document.body.contains(ov)) draw(); }));
   };
   try {
     if (!design.pieces.every((p) => p.look3d)) { apply(await sample.json(piecesPrompt(""), { modelTier: "default", cache: false })); save(); }
+    onArt = () => { if (document.body.contains(ov)) draw(); }; wantArt();
     if (!design.pieces.some((p) => p.look3d)) throw new Error("none");
     if (document.body.contains(ov)) draw();
   } catch { body.innerHTML = `<p class="pvwait">Hoot couldn't design the pieces. Close this and try again.</p>`; }
@@ -1137,21 +1146,28 @@ async function webBackend() {
 }
 // Drawings become finished figures: each character Hoot found gets one polished 2.5D picture (website only).
 const artBusy = new Set();
+let onArt = null;
 async function wantArt() {
   if (!WEB || !health.art || !health.images || !design || !design.title || !designId) return;
   const d = design, id = designId, sketchPg = (d.pages || []).filter((p) => p.strokes && p.strokes.length).pop();
-  for (const c of (d.characters || []).slice(0, 4)) {
-    const key = id + "/" + c.name;
-    if (!c || !c.name || c.art || artBusy.has(key)) continue;
-    artBusy.add(key);
+  const jobs = [];
+  for (const c of (d.characters || []).slice(0, 4)) if (c && c.name && !c.art) jobs.push({ kind: "character", c, name: c.name, key: id + "/c/" + c.name });
+  (d.pieces || []).slice(0, 8).forEach((p, i) => { if (p && p.look3d && !p.art && !/finger/i.test(p.piece || "")) jobs.push({ kind: "piece", c: p, name: p.role || p.piece || "piece " + (i + 1), key: id + "/p/" + i + "/" + (p.role || "") }); });
+  let stop = false;
+  const run = async (j) => {
+    if (stop || artBusy.has(j.key)) return; artBusy.add(j.key);
     try {
-      const img = sketchPg ? await pageImage(sketchPg) : null;
-      const out = await api("/api/art", { method: "POST", body: { designId: id, name: c.name, role: c.role, look: c.look, world: d.world, palette: d.palette, sketch: img ? await b64(img.blob) : undefined } });
-      const cur = design && designId === id ? (design.characters || []).find((x) => x && x.name === c.name) : null;
-      if (cur && out.url) { cur.art = out.url; safeRender(); save(); }
-    } catch (e) { if (e.code === "rate_limited" || e.code === "not_configured") break; }
-    finally { artBusy.delete(key); }
-  }
+      let body;
+      if (j.kind === "piece") { const v = j.c.look3d || {};
+        body = { kind: "piece", designId: id, name: j.name, role: j.c.how ? "used by " + j.c.how : "", look: [v.shape, v.facing && v.facing !== "none" ? "with a " + v.facing : "", v.mechanism && v.mechanism !== "none" ? v.mechanism : "", v.category, (d.look && d.look.shapes) || ""].filter(Boolean).join(", "), world: d.world || d.pitch, palette: d.palette, shape: v.shape, color: v.color }; }
+      else { const img = sketchPg ? await pageImage(sketchPg) : null;
+        body = { designId: id, name: j.name, role: j.c.role, look: j.c.look, world: d.world, palette: d.palette, sketch: img ? await b64(img.blob) : undefined }; }
+      const out = await api("/api/art", { method: "POST", body });
+      if (out.url && designId === id) { j.c.art = out.url; safeRender(); save(); if (onArt) onArt(); }
+    } catch (e) { if (e.code === "rate_limited" || e.code === "not_configured") stop = true; }
+    finally { artBusy.delete(j.key); }
+  };
+  for (let k = 0; k < jobs.length && !stop; k += 2) await Promise.all(jobs.slice(k, k + 2).map(run));
 }
 
 // ---------------------------------------------------------------- boot
