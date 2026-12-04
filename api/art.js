@@ -53,7 +53,12 @@ export async function POST(request) {
     if (!img) return json({ error: "no_image", message: body.candidates?.[0]?.finishReason || "no image came back" }, 502);
     const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30) || "figure";
     const ext = /jpe?g/.test(img.mime || "") ? "jpg" : "png";
-    const blob = await put(`board/${designId}/${slug}-${Date.now().toString(36)}.${ext}`, Buffer.from(img.data, "base64"), { access: "public", contentType: img.mime || "image/png" });
-    return json({ url: blob.url });
+    const path = `board/${designId}/${slug}-${Date.now().toString(36)}.${ext}`, buf = Buffer.from(img.data, "base64");
+    try { const blob = await put(path, buf, { access: "public", contentType: img.mime || "image/png" }); return json({ url: blob.url }); }
+    catch (e) {   // the store may be private: keep it private and serve through /api/img (family code required)
+      if (!/private/i.test(String(e?.message))) throw e;
+      const blob = await put(path, buf, { access: "private", contentType: img.mime || "image/png" });
+      return json({ url: "/api/img?p=" + encodeURIComponent(blob.pathname) });
+    }
   } catch (e) { return fail(e); }
 }
