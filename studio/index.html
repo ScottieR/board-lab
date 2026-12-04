@@ -634,7 +634,7 @@ function shade(hex, f) {
   return "#" + n.map((v) => v.toString(16).padStart(2, "0")).join("");
 }
 const PSPOT = [[3.4, 6.2], [12.2, 2.6], [8.2, 7.2], [3, 2.3], [13.2, 6.4], [7.6, 1.7], [5.6, 4.3], [10.6, 4.7]];
-const CSPOT = [[8.2, 4.3], [5.2, 1.9], [11.6, 7], [14, 4]];
+const CSPOT = [[8.4, 4.6], [4.4, 1.6], [11.2, 7.4], [14.2, 3.2]];
 const boardSVGInner = (d) => boardSVG(d);
 function boardSVG(d) {
   const S = 26, OX = 241, OY = 70, C = 0.866, Z0 = -0.75;
@@ -665,7 +665,7 @@ function boardSVG(d) {
     g += disc(x, y, 0, 1.9, "url(#dglow)");
     const [cx, cy] = iso(x, y, 0);
     if (c && artUrl(c.art)) { const id = "ca" + i;
-      items.push({ k: x + y, s: `<ellipse cx="${cx}" cy="${cy}" rx="24" ry="10" fill="rgba(0,0,0,.35)"/><clipPath id="${id}"><circle cx="${cx}" cy="${cy - 40}" r="36"/></clipPath><circle cx="${cx}" cy="${cy - 40}" r="39" fill="#fff"/><image href="${esc(c.art)}" x="${cx - 36}" y="${cy - 76}" width="72" height="72" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/>` + label(x, y, c.name) });
+      items.push({ k: x + y, s: `<ellipse cx="${cx}" cy="${cy}" rx="24" ry="10" fill="rgba(0,0,0,.35)"/><clipPath id="${id}"><circle cx="${cx}" cy="${cy - 34}" r="29"/></clipPath><circle cx="${cx}" cy="${cy - 34}" r="32" fill="#fff"/><image href="${esc(c.art)}" x="${cx - 29}" y="${cy - 63}" width="58" height="58" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/>` + label(x, y, c.name) });
       return; }
     items.push({ k: x + y, s: `<ellipse cx="${cx}" cy="${cy}" rx="13" ry="6" fill="rgba(0,0,0,.3)"/><path d="M${cx - 11} ${cy - 2} q0 -30 11 -30 q11 0 11 30 Z" fill="${col}"/><circle cx="${cx}" cy="${cy - 38}" r="10" fill="#ffe7cf"/><circle cx="${cx - 3.5}" cy="${cy - 39}" r="1.6" fill="#171a2e"/><circle cx="${cx + 3.5}" cy="${cy - 39}" r="1.6" fill="#171a2e"/>` + label(x, y, c && c.name) });
   });
@@ -673,7 +673,7 @@ function boardSVG(d) {
     const [x, y] = PSPOT[i], col = tok[i % tok.length], finger = /finger/i.test(p.piece || "");
     const body = finger
       ? disc(x, y, 0, 0.8, "none", `stroke="${col}" stroke-width="4" stroke-dasharray="2 8" stroke-linecap="round"`) + disc(x, y, 0, 0.3, col)
-      : artUrl(p.art) ? (() => { const [px, py] = iso(x, y, 0); return disc(x + 0.25, y + 0.25, 0, 1.0, "rgba(0,0,0,.35)") + `<image href="${esc(p.art)}" x="${(px - 30).toFixed(1)}" y="${(py - 56).toFixed(1)}" width="60" height="60" preserveAspectRatio="xMidYMid meet"/>`; })()
+      : artUrl(p.art) ? (() => { const [px, py] = iso(x, y, 0); const id = "pa" + i; return disc(x + 0.25, y + 0.25, 0, 1.0, "rgba(0,0,0,.35)") + `<clipPath id="${id}"><rect x="${(px - 24).toFixed(1)}" y="${(py - 50).toFixed(1)}" width="48" height="48" rx="12"/></clipPath><rect x="${(px - 27).toFixed(1)}" y="${(py - 53).toFixed(1)}" width="54" height="54" rx="14" fill="${col}"/><image href="${esc(p.art)}" x="${(px - 24).toFixed(1)}" y="${(py - 50).toFixed(1)}" width="48" height="48" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/>`; })()
       : disc(x + 0.25, y + 0.25, 0, 1.0, "rgba(0,0,0,.35)") + cyl(x, y, 0, 0.3, 0.85, "#3a3d4a") + cyl(x, y, 0.3, 1.5, 0.6, col) + cyl(x, y, 1.5, 1.72, 0.3, shade(col, 1.25));
     items.push({ k: x + y, s: body + label(x, y, p.role) });
   });
