@@ -664,7 +664,7 @@ function boardSVG(d) {
     const [x, y] = CSPOT[i], col = i % 2 ? pal[1] : pal[2];
     g += disc(x, y, 0, 1.9, "url(#dglow)");
     const [cx, cy] = iso(x, y, 0);
-    if (c && typeof c.art === "string" && /^https:\/\//.test(c.art)) { const id = "ca" + i;
+    if (c && artUrl(c.art)) { const id = "ca" + i;
       items.push({ k: x + y, s: `<ellipse cx="${cx}" cy="${cy}" rx="24" ry="10" fill="rgba(0,0,0,.35)"/><clipPath id="${id}"><circle cx="${cx}" cy="${cy - 40}" r="36"/></clipPath><circle cx="${cx}" cy="${cy - 40}" r="39" fill="#fff"/><image href="${esc(c.art)}" x="${cx - 36}" y="${cy - 76}" width="72" height="72" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/>` + label(x, y, c.name) });
       return; }
     items.push({ k: x + y, s: `<ellipse cx="${cx}" cy="${cy}" rx="13" ry="6" fill="rgba(0,0,0,.3)"/><path d="M${cx - 11} ${cy - 2} q0 -30 11 -30 q11 0 11 30 Z" fill="${col}"/><circle cx="${cx}" cy="${cy - 38}" r="10" fill="#ffe7cf"/><circle cx="${cx - 3.5}" cy="${cy - 39}" r="1.6" fill="#171a2e"/><circle cx="${cx + 3.5}" cy="${cy - 39}" r="1.6" fill="#171a2e"/>` + label(x, y, c && c.name) });
@@ -931,7 +931,7 @@ function pieceChecks(p) {
   out.push([true, "The glyph underside stays flat and bare on the glass"]);
   return out;
 }
-const artUrl = (u) => typeof u === "string" && /^https:\/\//.test(u);
+const artUrl = (u) => typeof u === "string" && /^(https:\/\/|\/api\/img\?p=)/.test(u);
 const pieceArt = (p) => artUrl(p.art) ? `<img class="pcimg" src="${esc(p.art)}" alt="${esc(p.role)}">` : `<div class="pcwait">${pieceSVG(p)}${WEB && health.art ? `<span>Painting a picture…</span>` : ""}</div>`;
 function pieceSVG(p) {
   const v = p.look3d || {}, b = BASES[baseOf(p)], sc = 1.55, gy = 128, cx = 60;
