@@ -33,7 +33,7 @@ export async function POST(request) {
     const b = await request.json();
     const name = String(b.name || "").slice(0, 60), designId = String(b.designId || "").replace(/[^a-z0-9_-]/gi, "").slice(0, 40);
     if (!name || !designId) return json({ error: "bad_request" }, 400);
-    if (!(await underDailyLimit("art", +(process.env.ART_DAILY_LIMIT || 40), MODEL, name))) return json({ error: "rate_limited" }, 429);
+    if (!(await underDailyLimit("art", +(process.env.ART_DAILY_LIMIT || 100), MODEL, name))) return json({ error: "rate_limited" }, 429);
     const make = b.kind === "piece" ? piecePrompt : artPrompt;
     const parts = [{ text: make({ shape: String(b.shape || "").slice(0, 20), color: String(b.color || "").slice(0, 9), name, role: String(b.role || "").slice(0, 80), look: String(b.look || "").slice(0, 300), world: String(b.world || "").slice(0, 120), palette: b.palette }) }];
     if (b.kind !== "piece" && typeof b.sketch === "string" && b.sketch.length < 3e6) parts.push({ inline_data: { mime_type: "image/png", data: b.sketch } });
