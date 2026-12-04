@@ -109,7 +109,7 @@ button:disabled { opacity: .45; cursor: default; }
 .lkcard .sw { display: flex; gap: 6px; } .lkcard .sw u { width: 28px; height: 28px; border-radius: 50%; box-shadow: inset 0 0 0 2px rgba(255,255,255,.35); }
 .pcgrid { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
 .pccard { display: grid; grid-template-columns: 124px 1fr; gap: 14px; background: #1b1f3a; color: #fff; border-radius: 22px; padding: 14px 16px; box-shadow: inset 0 0 0 2px rgba(255,255,255,.12); }
-.pcimg { width: 124px; height: 124px; object-fit: cover; border-radius: 14px; background: #1f2747; display: block; }
+.pcimg { width: 150px; height: 150px; object-fit: cover; border-radius: 14px; background: #1f2747; display: block; }
 .pcwait { position: relative; } .pcwait span { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font-size: 11px; color: #c8cdf0; }
 .pcart svg { width: 124px; height: auto; background: rgba(255,255,255,.06); border-radius: 14px; }
 .pctxt { display: grid; gap: 6px; min-width: 0; align-content: start; } .pctxt b { font: 800 18px var(--f); } .pctxt b small { display: block; font: 500 13px var(--f); opacity: .75; }
@@ -634,7 +634,7 @@ function shade(hex, f) {
   return "#" + n.map((v) => v.toString(16).padStart(2, "0")).join("");
 }
 const PSPOT = [[3.4, 6.2], [12.2, 2.6], [8.2, 7.2], [3, 2.3], [13.2, 6.4], [7.6, 1.7], [5.6, 4.3], [10.6, 4.7]];
-const CSPOT = [[8.4, 4.6], [4.4, 1.6], [11.2, 7.4], [14.2, 3.2]];
+const CSPOT = [[9, 2.8], [4.2, 3.8], [11.5, 7.2], [14.4, 3.8]];
 const boardSVGInner = (d) => boardSVG(d);
 function boardSVG(d) {
   const S = 26, OX = 241, OY = 70, C = 0.866, Z0 = -0.75;
